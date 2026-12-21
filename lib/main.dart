@@ -20,20 +20,18 @@ class GmsMobileApp extends ConsumerWidget {
 
     if (!authState.isInitialized) {
       return MaterialApp(
-        title: 'GMS Portal',
+        title: 'GMS',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         home: const Scaffold(
           backgroundColor: AppColors.bgPage,
-          body: Center(
-            child: CircularProgressIndicator(),
-          ),
+          body: Center(child: CircularProgressIndicator()),
         ),
       );
     }
 
     return MaterialApp.router(
-      title: 'GMS Portal',
+      title: 'GMS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,

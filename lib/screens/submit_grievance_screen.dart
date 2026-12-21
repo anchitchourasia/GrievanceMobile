@@ -26,7 +26,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
   final _descriptionController = TextEditingController();
   final SpeechToText _speech = SpeechToText();
 
-  List<Department> _departments = const [];
+  Department? _hrDepartment;
   List<Category> _categories = const [];
   int? _selectedDepartmentId;
   int? _selectedCategoryId;
@@ -69,10 +69,20 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
       if (!mounted) return;
       final depts = results[0] as List<Department>;
       final cats = results[1] as List<Category>;
+      final hrDept =
+          depts.where((d) => d.name.trim().toUpperCase() == 'HR').firstOrNull ??
+          depts
+              .where(
+                (d) =>
+                    d.name.trim().toUpperCase().contains('HR') ||
+                    d.name.trim().toUpperCase().contains('HUMAN RESOURCE'),
+              )
+              .firstOrNull ??
+          depts.firstOrNull;
       setState(() {
-        _departments = depts;
+        _hrDepartment = hrDept;
         _categories = cats;
-        if (depts.isNotEmpty) _selectedDepartmentId = depts.first.id;
+        _selectedDepartmentId = hrDept?.id;
         if (cats.isNotEmpty) _selectedCategoryId = cats.first.id;
       });
     } on ApiException catch (e) {
@@ -108,8 +118,10 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
 
     if (!available) {
       if (mounted) {
-        setState(() => _error =
-            'Speech recognition is unavailable or microphone permission was denied.');
+        setState(
+          () => _error =
+              'Speech recognition is unavailable or microphone permission was denied.',
+        );
       }
       return;
     }
@@ -129,8 +141,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
           final current = _descriptionController.text.trim();
           final addition = result.recognizedWords.trim();
           setState(() {
-            _descriptionController.text =
-                current.isEmpty ? addition : '$current $addition';
+            _descriptionController.text = current.isEmpty
+                ? addition
+                : '$current $addition';
             _isListening = false;
           });
         }
@@ -255,10 +268,12 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             initialValue: _selectedCategoryId,
                             isExpanded: true,
                             items: _categories
-                                .map((c) => DropdownMenuItem(
-                                      value: c.id,
-                                      child: Text(c.name),
-                                    ))
+                                .map(
+                                  (c) => DropdownMenuItem(
+                                    value: c.id,
+                                    child: Text(c.name),
+                                  ),
+                                )
                                 .toList(),
                             onChanged: (v) =>
                                 setState(() => _selectedCategoryId = v),
@@ -268,7 +283,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             Text(
                               'Default SLA: ${selectedCat.defaultSlaHours} hours',
                               style: const TextStyle(
-                                  fontSize: 12, color: AppColors.textMuted),
+                                fontSize: 12,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                           ],
                           const SizedBox(height: 14),
@@ -281,17 +298,35 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          DropdownButtonFormField<int>(
-                            initialValue: _selectedDepartmentId,
-                            isExpanded: true,
-                            items: _departments
-                                .map((d) => DropdownMenuItem(
-                                      value: d.id,
-                                      child: Text(d.name),
-                                    ))
-                                .toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedDepartmentId = v),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 15,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.bgSubtle,
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                              border: Border.all(color: AppColors.borderColor),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _hrDepartment?.name ?? 'HR',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.lock_outline,
+                                  size: 16,
+                                  color: AppColors.textMuted,
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 14),
                           Row(
@@ -314,18 +349,25 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                       isExpanded: true,
                                       items: const [
                                         DropdownMenuItem(
-                                            value: 'LOW', child: Text('LOW')),
+                                          value: 'LOW',
+                                          child: Text('LOW'),
+                                        ),
                                         DropdownMenuItem(
-                                            value: 'MEDIUM',
-                                            child: Text('MEDIUM')),
+                                          value: 'MEDIUM',
+                                          child: Text('MEDIUM'),
+                                        ),
                                         DropdownMenuItem(
-                                            value: 'HIGH', child: Text('HIGH')),
+                                          value: 'HIGH',
+                                          child: Text('HIGH'),
+                                        ),
                                         DropdownMenuItem(
-                                            value: 'URGENT',
-                                            child: Text('URGENT')),
+                                          value: 'URGENT',
+                                          child: Text('URGENT'),
+                                        ),
                                       ],
-                                      onChanged: (v) => setState(() =>
-                                          _selectedPriority = v ?? 'MEDIUM'),
+                                      onChanged: (v) => setState(
+                                        () => _selectedPriority = v ?? 'MEDIUM',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -357,8 +399,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                           child: Text('Hindi (हिन्दी)'),
                                         ),
                                       ],
-                                      onChanged: (v) => setState(() =>
-                                          _selectedLanguage = v ?? 'en-IN'),
+                                      onChanged: (v) => setState(
+                                        () => _selectedLanguage = v ?? 'en-IN',
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -367,7 +410,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                           ),
                           const SizedBox(height: 14),
                           const Text(
-                            'Title *',
+                            'Subject *',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -379,13 +422,15 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             controller: _titleController,
                             maxLength: 200,
                             decoration: const InputDecoration(
-                              hintText: 'Brief summary of your grievance',
+                              hintText: 'Brief subject of your grievance',
                             ),
                             validator: (v) {
                               final trimmed = v?.trim() ?? '';
-                              if (trimmed.isEmpty) return 'Title is required';
+                              if (trimmed.isEmpty) {
+                                return 'Subject is required';
+                              }
                               if (trimmed.length > 200) {
-                                return 'Title must be 200 characters or fewer';
+                                return 'Subject must be 200 characters or fewer';
                               }
                               return null;
                             },
@@ -456,18 +501,25 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                           else
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.bgSubtle,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadii.sm),
-                                border:
-                                    Border.all(color: AppColors.borderColor),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
+                                ),
+                                border: Border.all(
+                                  color: AppColors.borderColor,
+                                ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.insert_drive_file_outlined,
-                                      size: 18, color: AppColors.primary),
+                                  const Icon(
+                                    Icons.insert_drive_file_outlined,
+                                    size: 18,
+                                    color: AppColors.primary,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(

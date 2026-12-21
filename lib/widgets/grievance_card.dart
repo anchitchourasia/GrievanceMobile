@@ -77,16 +77,23 @@ class GrievanceCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 4),
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.iceMist
-                                        .withValues(alpha: 0.75),
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadii.pill),
+                                    color: AppColors.iceMist.withValues(
+                                      alpha: 0.75,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.pill,
+                                    ),
                                   ),
                                   child: Text(
                                     grievance.displayTicket,
@@ -97,25 +104,19 @@ class GrievanceCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const Spacer(),
-                                if (grievance.isOverdue) ...[
+                                if (grievance.isOverdue)
                                   const StatusPill(
                                     label: 'OVERDUE',
                                     foreground: AppColors.danger,
                                     background: AppColors.dangerSoft,
                                   ),
-                                  const SizedBox(width: 6),
-                                ],
-                                if (grievance.isAnonymous) ...[
+                                if (grievance.isAnonymous)
                                   const StatusPill(
                                     label: 'Anonymous',
                                     foreground: AppColors.textSecondary,
                                     background: AppColors.bgSubtle,
                                   ),
-                                  const SizedBox(width: 6),
-                                ],
                                 buildPriorityBadge(grievance.priority),
-                                const SizedBox(width: 6),
                                 buildGrievanceStatusBadge(grievance.status),
                               ],
                             ),
@@ -288,10 +289,7 @@ class KpiStatCard extends StatelessWidget {
     if (onTap == null) return card;
     return ScaleTap(
       onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        child: card,
-      ),
+      child: GestureDetector(onTap: onTap, child: card),
     );
   }
 }

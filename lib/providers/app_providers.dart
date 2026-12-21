@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/storage/secure_session_storage.dart';
 import '../models/auth_models.dart';
@@ -7,6 +8,7 @@ import '../services/admin_service.dart';
 import '../services/auth_service.dart';
 import '../services/grievance_service.dart';
 import '../services/notification_service.dart';
+import '../services/otp_auth_delegate.dart';
 import '../services/super_admin_service.dart';
 
 final sessionStorageProvider = Provider<SessionStorage>((ref) {
@@ -25,6 +27,13 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(ref.watch(apiClientProvider));
+});
+
+final otpAuthDelegateProvider = Provider<OtpAuthDelegate>((ref) {
+  if (AppConfig.useDemoOtp) {
+    return DemoOtpAuthDelegate();
+  }
+  return GmsOtpAuthDelegate(ref.watch(authServiceProvider));
 });
 
 final grievanceServiceProvider = Provider<GrievanceService>((ref) {
@@ -59,7 +68,9 @@ class UnreadCountNotifier extends Notifier<int> {
       return;
     }
     try {
-      final count = await ref.read(notificationServiceProvider).getUnreadCount();
+      final count = await ref
+          .read(notificationServiceProvider)
+          .getUnreadCount();
       state = count;
     } catch (_) {
       // Keep current count on transient network failure
@@ -77,10 +88,7 @@ final unreadNotificationCountProvider =
     NotifierProvider<UnreadCountNotifier, int>(UnreadCountNotifier.new);
 
 class AuthState {
-  const AuthState({
-    this.isInitialized = false,
-    this.user,
-  });
+  const AuthState({this.isInitialized = false, this.user});
 
   final bool isInitialized;
   final AuthUser? user;
@@ -163,5 +171,6 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 }
 
-final authStateProvider =
-    NotifierProvider<AuthNotifier, AuthState>(AuthNotifier.new);
+final authStateProvider = NotifierProvider<AuthNotifier, AuthState>(
+  AuthNotifier.new,
+);

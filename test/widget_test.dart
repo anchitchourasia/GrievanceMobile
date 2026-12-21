@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gms_mobile/core/storage/secure_session_storage.dart';
 import 'package:gms_mobile/core/theme/app_theme.dart';
+import 'package:gms_mobile/core/theme/otp_dark_theme.dart';
 import 'package:gms_mobile/models/auth_models.dart';
 import 'package:gms_mobile/models/grievance_models.dart';
 import 'package:gms_mobile/models/notification_models.dart';
 import 'package:gms_mobile/providers/app_providers.dart';
+import 'package:gms_mobile/screens/intro_screen.dart';
 import 'package:gms_mobile/screens/login_screen.dart';
+import 'package:gms_mobile/services/otp_auth_delegate.dart';
+import 'package:gms_mobile/widgets/grievance_card.dart';
 
 class _FakeSessionStorage implements SessionStorage {
   String? _token;
@@ -111,33 +115,190 @@ void main() {
     expect(n.copyWith(isRead: true).isRead, true);
   });
 
-  testWidgets('LoginScreen renders branding and pre-seeded test accounts',
-      (tester) async {
+  testWidgets(
+    'Phone screen enables Continue only with valid number and fills QA chips',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionStorageProvider.overrideWithValue(_FakeSessionStorage()),
+            otpAuthDelegateProvider.overrideWithValue(DemoOtpAuthDelegate()),
+          ],
+          child: MaterialApp(
+            theme: OtpDarkTheme.themeData,
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+
+      expect(find.text('Phone number'), findsOneWidget);
+      expect(
+        find.text(
+          'Enter your phone number to receive a 6-digit verification code.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('+91'), findsOneWidget);
+
+      final continueBtn = find.widgetWithText(ElevatedButton, 'Continue');
+      expect(tester.widget<ElevatedButton>(continueBtn).onPressed, isNull);
+
+      // Too short -> still disabled
+      await tester.enterText(find.byType(TextField).first, '1234567');
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(continueBtn).onPressed, isNull);
+
+      // Valid via QA chip -> enabled
+      await tester.tap(find.text('Pre-seeded Test Accounts (Dev / QA)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Employee · 9876543210'));
+      await tester.pump();
+      expect(tester.widget<ElevatedButton>(continueBtn).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'Full OTP flow: send -> wrong code error & clear -> 123456 -> verified -> start over',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionStorageProvider.overrideWithValue(_FakeSessionStorage()),
+            otpAuthDelegateProvider.overrideWithValue(DemoOtpAuthDelegate()),
+          ],
+          child: MaterialApp(
+            theme: OtpDarkTheme.themeData,
+            home: const LoginScreen(),
+          ),
+        ),
+      );
+
+      // Enter valid phone number and tap Continue
+      await tester.enterText(find.byType(TextField).first, '9876543210');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Continue'));
+      await tester.pump();
+
+      // Sending overlay appears
+      expect(find.text('Sending code...'), findsOneWidget);
+
+      // Wait for 800ms demo send + route transition
+      await tester.pump(OtpDarkDurations.demoDelay);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Confirmation'), findsOneWidget);
+      expect(find.textContaining('Resend code in'), findsOneWidget);
+
+      // Paste wrong code 000000
+      await tester.enterText(find.byType(TextField).first, '000000');
+      await tester.pump();
+      // Auto-submit delay (200ms)
+      await tester.pump(OtpDarkDurations.autoSubmitDelay);
+      await tester.pump();
+
+      expect(find.text('Verifying...'), findsOneWidget);
+
+      // Wait for 800ms demo verify -> error state
+      await tester.pump(OtpDarkDurations.demoDelay);
+      await tester.pump();
+
+      expect(find.text('Wrong code. Try again.'), findsOneWidget);
+
+      // After 900ms boxes auto-clear while keeping error text
+      await tester.pump(OtpDarkDurations.errorAutoClear);
+      await tester.pump();
+      expect(find.text('Wrong code. Try again.'), findsOneWidget);
+      final firstBox = tester.widget<TextField>(find.byType(TextField).first);
+      expect(firstBox.controller?.text, isEmpty);
+
+      // Paste valid demo code 123456
+      await tester.enterText(
+        find.byType(TextField).first,
+        OtpAuthDelegate.demoCode,
+      );
+      await tester.pump();
+      await tester.pump(OtpDarkDurations.autoSubmitDelay);
+      await tester.pump();
+
+      expect(find.text('Verifying...'), findsOneWidget);
+
+      // Wait for 800ms verify -> 1500ms success animation -> route fade
+      await tester.pump(OtpDarkDurations.demoDelay);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('Verified'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text("You're verified"), findsOneWidget);
+      expect(find.text('+91 9876543210 is now confirmed.'), findsOneWidget);
+
+      // Start over clears number and returns to phone screen
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Start over'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Phone number'), findsOneWidget);
+      final phoneField = tester.widget<TextField>(find.byType(TextField).first);
+      expect(phoneField.controller?.text, isEmpty);
+    },
+  );
+
+  testWidgets('IntroScreen settles and displays branding, features, and CTA', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sessionStorageProvider.overrideWithValue(_FakeSessionStorage()),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: const LoginScreen(),
+      MaterialApp(
+        theme: OtpDarkTheme.themeData,
+        home: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844), disableAnimations: true),
+          child: IntroScreen(),
         ),
       ),
     );
+    await tester.pump();
 
-    expect(find.text('Grievance Portal'), findsOneWidget);
-    expect(find.text('Send One-Time Password'), findsOneWidget);
+    expect(find.text('HEG · GMS'), findsOneWidget);
+    expect(find.text('Your voice,\nheard safely.'), findsOneWidget);
+    expect(find.text('Anonymous or named'), findsOneWidget);
+    expect(find.text('Voice & file evidence'), findsOneWidget);
+    expect(find.text('Live SLA tracking'), findsOneWidget);
+    expect(find.text('Get Started'), findsOneWidget);
+  });
 
-    await tester.tap(find.text('Pre-seeded Test Accounts (Dev / QA)'));
+  testWidgets('GrievanceCard does not overflow when all badges are present', (
+    tester,
+  ) async {
+    final grievance = Grievance.fromJson({
+      'id': 42,
+      'ticketNumber': 'GRV-2026-0042',
+      'title': 'Safety equipment unavailable on night shift',
+      'description': 'Need replacement PPE kits at the main assembly floor.',
+      'status': 'IN_PROGRESS',
+      'priority': 'URGENT',
+      'isAnonymous': true,
+      'isOverdue': true,
+      'categoryName': 'Workplace Safety',
+      'departmentName': 'Operations',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: GrievanceCard(grievance: grievance, onTap: () {}),
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Employee · 9876543210'), findsOneWidget);
-    expect(find.text('HR Admin · 9876543211'), findsOneWidget);
-    expect(find.text('Super Admin · 9999999999'), findsOneWidget);
-
-    await tester.tap(find.text('Employee · 9876543210'));
-    await tester.pump();
-    final field = tester.widget<TextField>(find.byType(TextField).first);
-    expect(field.controller?.text, '9876543210');
+    expect(find.text('GRV-2026-0042'), findsOneWidget);
+    expect(find.text('OVERDUE'), findsOneWidget);
+    expect(find.text('Anonymous'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,16 +1,20 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../core/network/api_client.dart';
 import '../core/theme/app_theme.dart';
-import '../models/auth_models.dart';
+import '../core/theme/otp_dark_theme.dart';
+import '../models/country_code.dart';
 import '../providers/app_providers.dart';
-import '../widgets/status_badges.dart';
+import '../widgets/bouncing_dots_overlay.dart';
+import '../widgets/gms_brand_mark.dart';
+import 'otp_verification_screen.dart';
 
+/// System-palette Phone Number entry screen synced with [IntroScreen] and
+/// the main GMS app components (`StadiumBorder` pill buttons, `AppColors`).
+///
+/// The phone input block rests in the vertical center and smoothly slides
+/// upward when the soft keyboard opens.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -19,632 +23,772 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _identifierController = TextEditingController();
-  final List<TextEditingController> _otpControllers =
-      List.generate(6, (_) => TextEditingController());
-  final List<FocusNode> _otpFocusNodes = List.generate(6, (_) => FocusNode());
+  final TextEditingController _phoneController = TextEditingController();
+  final FocusNode _phoneFocusNode = FocusNode();
 
-  bool _isStepTwo = false;
-  bool _isLoading = false;
-  bool _showTestAccounts = false;
-
+  CountryCode _selectedCountry = CountryCode.india;
+  OtpFlowState _flowState = OtpFlowState.idle;
   String? _errorMessage;
-  bool _isWarningError = false;
-  OtpRequestResponse? _otpResponse;
-
-  Timer? _expiryTimer;
-  Timer? _resendTimer;
-  int _expirySecondsLeft = 0;
-  int _resendCooldownSeconds = 0;
-
-  static final RegExp _emailRegex =
-      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-  static final RegExp _mobileRegex = RegExp(r'^\+?\d{10,15}$');
+  bool _showTestAccounts = false;
 
   @override
   void dispose() {
-    _identifierController.dispose();
-    for (final c in _otpControllers) {
-      c.dispose();
-    }
-    for (final f in _otpFocusNodes) {
-      f.dispose();
-    }
-    _expiryTimer?.cancel();
-    _resendTimer?.cancel();
+    _phoneController.dispose();
+    _phoneFocusNode.dispose();
     super.dispose();
   }
 
-  bool _isValidIdentifier(String input) {
-    final trimmed = input.trim();
-    return _emailRegex.hasMatch(trimmed) || _mobileRegex.hasMatch(trimmed);
-  }
+  String get _cleanDigits =>
+      _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
-  String get _otpValue => _otpControllers.map((c) => c.text).join();
+  bool get _isValidPhone => _cleanDigits.length >= 8;
 
-  void _startTimers(int expiresInMinutes) {
-    _expiryTimer?.cancel();
-    _resendTimer?.cancel();
+  String get _formattedFullNumber =>
+      '${_selectedCountry.dialCode} $_cleanDigits';
+
+  void _resetToBlank() {
+    if (!mounted) return;
+    _phoneController.clear();
     setState(() {
-      _expirySecondsLeft = expiresInMinutes * 60;
-      _resendCooldownSeconds = 30;
+      _selectedCountry = CountryCode.india;
+      _flowState = OtpFlowState.idle;
+      _errorMessage = null;
     });
-
-    _expiryTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_expirySecondsLeft <= 1) {
-        timer.cancel();
-        setState(() => _expirySecondsLeft = 0);
-      } else {
-        setState(() => _expirySecondsLeft--);
-      }
-    });
-
-    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_resendCooldownSeconds <= 1) {
-        timer.cancel();
-        setState(() => _resendCooldownSeconds = 0);
-      } else {
-        setState(() => _resendCooldownSeconds--);
-      }
-    });
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  String _formatCountdown(int totalSeconds) {
-    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
-    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
-    return '$mins:$secs';
-  }
+  Future<void> _continue() async {
+    if (!_isValidPhone || _flowState == OtpFlowState.sending) return;
+    FocusScope.of(context).unfocus();
 
-  Future<void> _sendOtp({bool isResend = false}) async {
-    final identifier = _identifierController.text.trim();
-    if (!_isValidIdentifier(identifier)) {
+    final displayPhone = _formattedFullNumber;
+    final authIdentifier = displayPhone;
+
+    setState(() {
+      _flowState = OtpFlowState.sending;
+      _errorMessage = null;
+    });
+
+    final delegate = ref.read(otpAuthDelegateProvider);
+    final error = await delegate.sendCode(phoneNumber: authIdentifier);
+    if (!mounted) return;
+
+    if (error != null) {
       setState(() {
-        _errorMessage =
-            'Enter a valid 10-15 digit mobile number or email address.';
-        _isWarningError = false;
+        _flowState = OtpFlowState.error;
+        _errorMessage = error;
       });
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _isWarningError = false;
-    });
+    setState(() => _flowState = OtpFlowState.idle);
 
-    try {
-      final res = await ref.read(authServiceProvider).requestOtp(identifier);
-      if (!mounted) return;
-      if (isResend) {
-        for (final c in _otpControllers) {
-          c.clear();
-        }
-      }
-      setState(() {
-        _otpResponse = res;
-        _isStepTwo = true;
-      });
-      _startTimers(res.expiresInMinutes);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _otpFocusNodes.first.requestFocus();
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-        _isWarningError = e.isRateLimited;
-      });
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _verifyOtp() async {
-    final otp = _otpValue;
-    if (otp.length != 6 || _expirySecondsLeft <= 0) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _isWarningError = false;
-    });
-
-    try {
-      final res = await ref.read(authServiceProvider).verifyOtp(
-            identifier: _identifierController.text.trim(),
-            otp: otp,
-          );
-      await ref.read(authStateProvider.notifier).setAuthenticatedSession(res);
-      if (!mounted) return;
-      context.go(res.user.role.homeRoute);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-        _isWarningError = e.isRateLimited;
-      });
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _handleOtpDigitChanged(int index, String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 1) {
-      // Handle paste across all 6 boxes
-      for (var i = 0; i < 6; i++) {
-        _otpControllers[i].text = i < digits.length ? digits[i] : '';
-      }
-      final nextIndex = digits.length >= 6 ? 5 : digits.length;
-      _otpFocusNodes[nextIndex].requestFocus();
-      setState(() {});
-      return;
-    }
-
-    _otpControllers[index].text = digits;
-    if (digits.isNotEmpty && index < 5) {
-      _otpFocusNodes[index + 1].requestFocus();
-    } else if (digits.isEmpty && index > 0) {
-      _otpFocusNodes[index - 1].requestFocus();
-    }
-    setState(() {});
-  }
-
-  void _resetToStepOne() {
-    _expiryTimer?.cancel();
-    _resendTimer?.cancel();
-    for (final c in _otpControllers) {
-      c.clear();
-    }
-    setState(() {
-      _isStepTwo = false;
-      _otpResponse = null;
-      _errorMessage = null;
-      _isWarningError = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.obsidian,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppColors.obsidian,
-              AppColors.deepSlate,
-              AppColors.iceMist,
-            ],
-            stops: [0.0, 0.48, 1.0],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  padding: const EdgeInsets.all(26),
-                  decoration: BoxDecoration(
-                    color: AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(AppRadii.lg),
-                    border: Border.all(
-                      color: AppColors.iceMist.withValues(alpha: 0.8),
-                    ),
-                    boxShadow: AppShadows.elevated,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  AppColors.obsidian,
-                                  AppColors.deepSlate,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.shield_outlined,
-                                    color: AppColors.glacierCyan, size: 14),
-                                SizedBox(width: 5),
-                                Text(
-                                  'GMS',
-                                  style: TextStyle(
-                                    color: AppColors.iceMist,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                    letterSpacing: 0.6,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 11, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: AppColors.iceMist.withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(AppRadii.pill),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.lock_outline,
-                                    size: 12, color: AppColors.obsidian),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Secure OTP',
-                                  style: TextStyle(
-                                    color: AppColors.obsidian,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Grievance & Resolution Portal',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Confidential workplace support & transparent tracking',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      if (_errorMessage != null) ...[
-                        AlertBanner(
-                          message: _errorMessage!,
-                          isWarning: _isWarningError,
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 260),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: KeyedSubtree(
-                          key: ValueKey(_isStepTwo),
-                          child:
-                              !_isStepTwo ? _buildStepOne() : _buildStepTwo(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    await Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: OtpDarkDurations.pageTransition,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            OtpVerificationScreen(
+              displayPhoneNumber: displayPhone,
+              authIdentifier: authIdentifier,
+              onStartOver: _resetToBlank,
             ),
-          ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.05),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCountryPicker() async {
+    final chosen = await showModalBottomSheet<CountryCode>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.deepSlate,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.md)),
+      ),
+      builder: (context) => _CountryPickerSheet(selected: _selectedCountry),
+    );
+
+    if (chosen != null && mounted) {
+      setState(() => _selectedCountry = chosen);
+    }
+  }
+
+  void _selectTestAccount(String mobile) {
+    setState(() {
+      _selectedCountry = CountryCode.india;
+      _phoneController.text = mobile;
+      _errorMessage = null;
+    });
+    _phoneController.selection = TextSelection.collapsed(offset: mobile.length);
+  }
+
+  void _showHelp() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Enter your registered mobile number to receive a 6-digit OTP.',
         ),
       ),
     );
   }
 
-  Widget _buildStepOne() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Mobile Number or Email',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _identifierController,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _isLoading ? null : _sendOtp(),
-          decoration: const InputDecoration(
-            hintText: 'e.g. 9876543210 or name@company.com',
-            prefixIcon: Icon(Icons.person_outline, size: 18),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 44,
-          child: ElevatedButton(
-            onPressed: _isLoading ? null : () => _sendOtp(),
-            child: _isLoading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Send One-Time Password'),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.bgSubtle,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.borderColor),
-          ),
-          child: Column(
+  @override
+  Widget build(BuildContext context) {
+    final isSending = _flowState == OtpFlowState.sending;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final isKeyboardOpen = viewInsetsBottom > 0;
+
+    return Theme(
+      data: OtpDarkTheme.themeData,
+      child: PopScope(
+        canPop: !isSending,
+        child: Scaffold(
+          backgroundColor: AppColors.obsidian,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
             children: [
-              InkWell(
-                onTap: () =>
-                    setState(() => _showTestAccounts = !_showTestAccounts),
-                borderRadius: BorderRadius.circular(AppRadii.md),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.science_outlined,
-                          size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'Pre-seeded Test Accounts (Dev / QA)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
+              // Base gradient + soft ambient glacierCyan glow echoing Intro silk
+              Container(
+                decoration: OtpDarkTheme.backgroundGradient,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: -120,
+                      right: -90,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 300,
+                          height: 300,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.glacierCyan.withValues(alpha: 0.16),
+                                AppColors.glacierCyan.withValues(alpha: 0.0),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      Icon(
-                        _showTestAccounts
-                            ? Icons.expand_less
-                            : Icons.expand_more,
-                        size: 18,
-                        color: AppColors.textMuted,
+                    ),
+                    Positioned(
+                      bottom: -140,
+                      left: -100,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 280,
+                          height: 280,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.slateCharcoal.withValues(alpha: 0.35),
+                                AppColors.obsidian.withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    SafeArea(
+                      child: AnimatedPadding(
+                        duration: OtpDarkDurations.keyboardSlide,
+                        curve: Curves.easeOutCubic,
+                        padding: EdgeInsets.only(bottom: viewInsetsBottom),
+                        child: Column(
+                          children: [
+                            // Top bar: Hero brand mark + Help?
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: OtpDarkSpacing.horizontalPadding,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Hero(
+                                    tag: 'gms_brand_mark',
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: GmsBrandMark(label: 'HEG · GMS'),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: isSending ? null : _showHelp,
+                                    child: const Text(
+                                      'Help?',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.silverGray,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Centered phone input block that smoothly slides up
+                            Expanded(
+                              child: AnimatedAlign(
+                                duration: OtpDarkDurations.keyboardSlide,
+                                curve: Curves.easeOutCubic,
+                                alignment: isKeyboardOpen
+                                    ? const Alignment(0, -0.35)
+                                    : const Alignment(0, -0.06),
+                                child: SingleChildScrollView(
+                                  physics: const ClampingScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal:
+                                        OtpDarkSpacing.horizontalPadding,
+                                    vertical: 12,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Phone number',
+                                        style: TextStyle(
+                                          fontSize: 30,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.iceMist,
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Enter your phone number to receive a 6-digit verification code.',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: AppColors.silverGray,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 26),
+                                      Row(
+                                        children: [
+                                          // Country selector pill
+                                          Semantics(
+                                            button: true,
+                                            label:
+                                                'Selected country ${_selectedCountry.name} ${_selectedCountry.dialCode}',
+                                            child: Material(
+                                              color: AppColors.deepSlate,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    OtpDarkSpacing.fieldRadius,
+                                                  ),
+                                              child: InkWell(
+                                                onTap: isSending
+                                                    ? null
+                                                    : _openCountryPicker,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      OtpDarkSpacing
+                                                          .fieldRadius,
+                                                    ),
+                                                child: Container(
+                                                  height: 54,
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          OtpDarkSpacing
+                                                              .fieldRadius,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: AppColors
+                                                          .slateCharcoal,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        _selectedCountry.flag,
+                                                        style: const TextStyle(
+                                                          fontSize: 20,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Text(
+                                                        _selectedCountry
+                                                            .dialCode,
+                                                        style: const TextStyle(
+                                                          fontSize: 15,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              AppColors.iceMist,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 2),
+                                                      const Icon(
+                                                        Icons
+                                                            .keyboard_arrow_down_rounded,
+                                                        size: 18,
+                                                        color: AppColors
+                                                            .silverGray,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          // Phone number field
+                                          Expanded(
+                                            child: TextField(
+                                              controller: _phoneController,
+                                              focusNode: _phoneFocusNode,
+                                              enabled: !isSending,
+                                              keyboardType: TextInputType.phone,
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              autofillHints: const [
+                                                AutofillHints
+                                                    .telephoneNumberNational,
+                                              ],
+                                              cursorColor:
+                                                  AppColors.glacierCyan,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.iceMist,
+                                              ),
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter.allow(
+                                                  RegExp(r'[\d\s]'),
+                                                ),
+                                                LengthLimitingTextInputFormatter(
+                                                  18,
+                                                ),
+                                              ],
+                                              onChanged: (_) {
+                                                if (_errorMessage != null) {
+                                                  setState(() {
+                                                    _errorMessage = null;
+                                                    _flowState =
+                                                        OtpFlowState.idle;
+                                                  });
+                                                } else {
+                                                  setState(() {});
+                                                }
+                                              },
+                                              onSubmitted: (_) => _continue(),
+                                              decoration: InputDecoration(
+                                                hintText: 'Your phone number',
+                                                hintStyle: const TextStyle(
+                                                  color: AppColors.steelGray,
+                                                  fontSize: 15,
+                                                ),
+                                                filled: true,
+                                                fillColor: AppColors.deepSlate,
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 16,
+                                                      vertical: 16,
+                                                    ),
+                                                border: OutlineInputBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        OtpDarkSpacing
+                                                            .fieldRadius,
+                                                      ),
+                                                  borderSide: const BorderSide(
+                                                    color:
+                                                        AppColors.slateCharcoal,
+                                                  ),
+                                                ),
+                                                enabledBorder:
+                                                    OutlineInputBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            OtpDarkSpacing
+                                                                .fieldRadius,
+                                                          ),
+                                                      borderSide:
+                                                          const BorderSide(
+                                                            color: AppColors
+                                                                .slateCharcoal,
+                                                          ),
+                                                    ),
+                                                focusedBorder:
+                                                    OutlineInputBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            OtpDarkSpacing
+                                                                .fieldRadius,
+                                                          ),
+                                                      borderSide:
+                                                          const BorderSide(
+                                                            color: AppColors
+                                                                .glacierCyan,
+                                                            width: 1.6,
+                                                          ),
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (_errorMessage != null) ...[
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.info_outline_rounded,
+                                              size: 16,
+                                              color: AppColors.danger,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                _errorMessage!,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: AppColors.danger,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // Bottom docked QA chips + Continue StadiumBorder pill CTA
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                OtpDarkSpacing.horizontalPadding,
+                                0,
+                                OtpDarkSpacing.horizontalPadding,
+                                20,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!isKeyboardOpen) ...[
+                                    TextButton.icon(
+                                      onPressed: isSending
+                                          ? null
+                                          : () => setState(
+                                              () => _showTestAccounts =
+                                                  !_showTestAccounts,
+                                            ),
+                                      icon: Icon(
+                                        _showTestAccounts
+                                            ? Icons.expand_less_rounded
+                                            : Icons.expand_more_rounded,
+                                        size: 16,
+                                        color: AppColors.silverGray,
+                                      ),
+                                      label: const Text(
+                                        'Pre-seeded Test Accounts (Dev / QA)',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.silverGray,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_showTestAccounts) ...[
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        alignment: WrapAlignment.center,
+                                        children: [
+                                          _TestAccountChip(
+                                            label: 'Employee · 9876543210',
+                                            onTap: () => _selectTestAccount(
+                                              '9876543210',
+                                            ),
+                                          ),
+                                          _TestAccountChip(
+                                            label: 'HR Admin · 9876543211',
+                                            onTap: () => _selectTestAccount(
+                                              '9876543211',
+                                            ),
+                                          ),
+                                          _TestAccountChip(
+                                            label: 'Super Admin · 9999999999',
+                                            onTap: () => _selectTestAccount(
+                                              '9999999999',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 12),
+                                  ],
+                                  SizedBox(
+                                    width: double.infinity,
+                                    height: OtpDarkSpacing.buttonHeight,
+                                    child: ElevatedButton(
+                                      onPressed: _isValidPhone && !isSending
+                                          ? _continue
+                                          : null,
+                                      style: ButtonStyle(
+                                        backgroundColor:
+                                            WidgetStateProperty.resolveWith((
+                                              states,
+                                            ) {
+                                              if (states.contains(
+                                                WidgetState.disabled,
+                                              )) {
+                                                return AppColors.deepSlate;
+                                              }
+                                              if (states.contains(
+                                                WidgetState.pressed,
+                                              )) {
+                                                return AppColors.iceMist;
+                                              }
+                                              return AppColors.glacierCyan;
+                                            }),
+                                        foregroundColor:
+                                            WidgetStateProperty.resolveWith((
+                                              states,
+                                            ) {
+                                              if (states.contains(
+                                                WidgetState.disabled,
+                                              )) {
+                                                return AppColors.steelGray;
+                                              }
+                                              return AppColors.obsidian;
+                                            }),
+                                        elevation: WidgetStateProperty.all(0),
+                                        shape: WidgetStateProperty.all(
+                                          const StadiumBorder(),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Continue',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (_showTestAccounts) ...[
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _TestAccountChip(
-                        role: 'Employee',
-                        mobile: '9876543210',
-                        email: 'rahul.employee@democorp.in',
-                        onTap: () => setState(
-                          () => _identifierController.text = '9876543210',
-                        ),
-                      ),
-                      _TestAccountChip(
-                        role: 'HR Admin',
-                        mobile: '9876543211',
-                        email: 'hr.admin@democorp.in',
-                        onTap: () => setState(
-                          () => _identifierController.text = '9876543211',
-                        ),
-                      ),
-                      _TestAccountChip(
-                        role: 'Super Admin',
-                        mobile: '9999999999',
-                        email: 'superadmin@grievance.in',
-                        onTap: () => setState(
-                          () => _identifierController.text = '9999999999',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              if (isSending)
+                const BouncingDotsOverlay(label: 'Sending code...'),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
+}
 
-  Widget _buildStepTwo() {
-    final res = _otpResponse;
-    final isExpired = _expirySecondsLeft <= 0;
-    final canVerify = _otpValue.length == 6 && !isExpired && !_isLoading;
+class _CountryPickerSheet extends StatefulWidget {
+  const _CountryPickerSheet({required this.selected});
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (res != null)
-          AlertBanner(
-            isInfo: true,
-            message:
-                '${res.message}\nCode sent via ${res.channel} to ${_identifierController.text.trim()}',
-            trailing: StatusPill(
-              label: isExpired
-                  ? 'Expired'
-                  : 'Expires in ${_formatCountdown(_expirySecondsLeft)}',
-              foreground: isExpired ? AppColors.danger : AppColors.primary,
-              background: isExpired ? AppColors.dangerSoft : Colors.white,
-            ),
-          ),
-        const SizedBox(height: 18),
-        const Text(
-          'Enter 6-Digit Verification Code',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
+  final CountryCode selected;
+
+  @override
+  State<_CountryPickerSheet> createState() => _CountryPickerSheetState();
+}
+
+class _CountryPickerSheetState extends State<_CountryPickerSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = CountryCode.supported.where((c) {
+      if (_query.isEmpty) return true;
+      final q = _query.toLowerCase();
+      return c.name.toLowerCase().contains(q) ||
+          c.dialCode.contains(q) ||
+          c.isoCode.toLowerCase().contains(q);
+    }).toList();
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 14,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
         ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(6, (index) {
-            return SizedBox(
-              width: 46,
-              height: 52,
-              child: KeyboardListener(
-                focusNode: FocusNode(),
-                onKeyEvent: (event) {
-                  if (event is KeyDownEvent &&
-                      event.logicalKey == LogicalKeyboardKey.backspace &&
-                      _otpControllers[index].text.isEmpty &&
-                      index > 0) {
-                    _otpFocusNodes[index - 1].requestFocus();
-                  }
-                },
-                child: TextField(
-                  controller: _otpControllers[index],
-                  focusNode: _otpFocusNodes[index],
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  maxLength: 6,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                  decoration: const InputDecoration(
-                    counterText: '',
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onChanged: (val) => _handleOtpDigitChanged(index, val),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.slateCharcoal,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            );
-          }),
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          '3 failed attempts will lock the account for 15 minutes. Max 3 resends per hour.',
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 44,
-          child: ElevatedButton(
-            onPressed: canVerify ? _verifyOtp : null,
-            child: _isLoading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Verify & Sign In'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              ),
-              onPressed: _isLoading ? null : _resetToStepOne,
-              child: const Text('← Change Mobile / Email'),
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            const SizedBox(height: 16),
+            const Text(
+              'Select country',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.iceMist,
               ),
-              onPressed: (_resendCooldownSeconds > 0 || _isLoading)
-                  ? null
-                  : () => _sendOtp(isResend: true),
-              child: Text(
-                _resendCooldownSeconds > 0
-                    ? 'Resend OTP in ${_resendCooldownSeconds}s'
-                    : 'Resend OTP',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _searchController,
+              cursorColor: AppColors.glacierCyan,
+              style: const TextStyle(color: AppColors.iceMist),
+              onChanged: (v) => setState(() => _query = v.trim()),
+              decoration: InputDecoration(
+                hintText: 'Search country or code',
+                hintStyle: const TextStyle(color: AppColors.steelGray),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.silverGray,
+                ),
+                filled: true,
+                fillColor: AppColors.obsidian,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  borderSide: const BorderSide(color: AppColors.slateCharcoal),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  borderSide: const BorderSide(color: AppColors.slateCharcoal),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  borderSide: const BorderSide(
+                    color: AppColors.glacierCyan,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: filtered.length,
+                separatorBuilder: (context, index) =>
+                    const Divider(height: 1, color: AppColors.slateCharcoal),
+                itemBuilder: (context, index) {
+                  final country = filtered[index];
+                  final isSelected = country.isoCode == widget.selected.isoCode;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: Text(
+                      country.flag,
+                      style: const TextStyle(fontSize: 22),
+                    ),
+                    title: Text(
+                      country.name,
+                      style: const TextStyle(
+                        color: AppColors.iceMist,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          country.dialCode,
+                          style: const TextStyle(
+                            color: AppColors.silverGray,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (isSelected) ...[
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.check_rounded,
+                            size: 18,
+                            color: AppColors.glacierCyan,
+                          ),
+                        ],
+                      ],
+                    ),
+                    onTap: () => Navigator.of(context).pop(country),
+                  );
+                },
               ),
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
 
 class _TestAccountChip extends StatelessWidget {
-  const _TestAccountChip({
-    required this.role,
-    required this.mobile,
-    required this.email,
-    required this.onTap,
-  });
+  const _TestAccountChip({required this.label, required this.onTap});
 
-  final String role;
-  final String mobile;
-  final String email;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadii.sm),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: AppColors.bgSurface,
-          borderRadius: BorderRadius.circular(AppRadii.sm),
-          border: Border.all(color: AppColors.borderColor),
+          color: AppColors.deepSlate,
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          border: Border.all(color: AppColors.slateCharcoal),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$role · $mobile',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            Text(
-              email,
-              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-            ),
-          ],
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.glacierCyan,
+          ),
         ),
       ),
     );

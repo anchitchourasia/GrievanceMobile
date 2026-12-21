@@ -94,13 +94,20 @@ class _AppShellState extends ConsumerState<AppShell> {
                   ),
                 ],
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.shield_outlined,
-                      color: AppColors.glacierCyan, size: 14),
-                  SizedBox(width: 5),
-                  Text(
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: Image.asset(
+                      'assets/gms_app_icon.png',
+                      width: 18,
+                      height: 18,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
                     'GMS',
                     style: TextStyle(
                       color: AppColors.iceMist,
@@ -151,7 +158,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                 isLabelVisible: unreadCount > 0,
                 label: Text(
                   unreadCount > 99 ? '99+' : unreadCount.toString(),
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 backgroundColor: AppColors.danger,
                 child: const Icon(Icons.notifications_outlined),
@@ -278,7 +288,9 @@ class _AppDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               decoration: const BoxDecoration(
                 color: AppColors.bgSubtle,
-                border: Border(bottom: BorderSide(color: AppColors.borderColor)),
+                border: Border(
+                  bottom: BorderSide(color: AppColors.borderColor),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,7 +299,9 @@ class _AppDrawer extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -418,7 +432,8 @@ class _AppDrawer extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.danger,
                       side: BorderSide(
-                          color: AppColors.danger.withValues(alpha: 0.4)),
+                        color: AppColors.danger.withValues(alpha: 0.4),
+                      ),
                     ),
                     icon: const Icon(Icons.logout, size: 18),
                     label: const Text('Sign Out'),

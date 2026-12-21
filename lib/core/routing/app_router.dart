@@ -1,12 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../models/auth_models.dart';
+import '../theme/otp_dark_theme.dart';
 import '../../providers/app_providers.dart';
 import '../../screens/admin_dashboard_screen.dart';
 import '../../screens/admin_manage_screen.dart';
 import '../../screens/employee_dashboard_screen.dart';
 import '../../screens/grievance_detail_screen.dart';
+import '../../screens/intro_screen.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/notifications_screen.dart';
 import '../../screens/submit_grievance_screen.dart';
@@ -17,7 +20,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/intro',
     redirect: (context, state) {
       if (!authState.isInitialized) return null;
 
@@ -25,15 +28,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final user = authState.user;
 
       if (user == null) {
-        return location == '/login' ? null : '/login';
+        return (location == '/login' || location == '/intro') ? null : '/login';
       }
 
-      if (location == '/login' || location == '/') {
+      if (location == '/login' || location == '/intro' || location == '/') {
         return user.role.homeRoute;
       }
 
-      if (location.startsWith('/employee') &&
-          user.role != UserRole.employee) {
+      if (location.startsWith('/employee') && user.role != UserRole.employee) {
         return '/unauthorized';
       }
 
@@ -52,8 +54,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(
+        path: '/intro',
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: OtpDarkDurations.pageTransition,
+          child: const IntroScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
+      ),
+      GoRoute(
         path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: OtpDarkDurations.pageTransition,
+          child: const LoginScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.05),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/employee',

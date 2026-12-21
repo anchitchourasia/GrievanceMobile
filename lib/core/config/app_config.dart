@@ -6,6 +6,12 @@ class AppConfig {
     defaultValue: 'http://192.168.8.28:8040',
   );
 
+  /// When true, uses [DemoOtpAuthDelegate] (accepts OTP `123456`) without a backend.
+  static const bool useDemoOtp = bool.fromEnvironment(
+    'USE_DEMO_OTP',
+    defaultValue: false,
+  );
+
   static const String apiPrefix = '/api/v1';
   static String get baseApiUrl => '$apiBaseUrl$apiPrefix';
 
