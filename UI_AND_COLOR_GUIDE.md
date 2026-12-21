@@ -4,19 +4,23 @@
 
 ---
 
-## 1. Core Brand Palette (7 Tokens)
+## 1. Core Brand Palette — Glacier Blue (6 Tokens)
 
-The entire application—both the **dark Intro → Login → OTP flow** and the **light internal portal**—is anchored to these 7 core tokens defined in `AppColors`:
+The entire application—both the **dark Intro → Login → OTP flow** and the **light internal portal**—is anchored to the **Glacier Blue** palette (`assets/COLOR/Glacier_blue.jpg`) defined in `AppColors` and `AppGradients`:
 
-| Token | Hex | RGB / Role |
+| Token | Hex | Role |
 |---|---|---|
-| `iceMist` | `#CBDCE8` | Light highlight, soft surface tint, primary text on dark surfaces |
-| `silverGray` | `#9D9DA1` | Secondary text on dark surfaces, muted inactive labels |
-| `steelGray` | `#6D727F` | Subtle hints, disabled text on dark surfaces |
-| `slateCharcoal` | `#4A5464` | Muted text on light surfaces, elevated dark borders & surfaces |
-| `deepSlate` | `#343A44` | Secondary text on light surfaces, dark card/input surface, hover state |
-| `obsidian` | `#1C1F23` | Primary dark background, primary ink on light surfaces, dark button text |
-| `glacierCyan` | `#75C2DB` | Signature brand accent (primary CTAs, focus rings, active indicators) |
+| `abyssNavy` (`obsidian`) | `#0A1F44` | Primary dark canvas, primary ink on light surfaces, dark button text |
+| `oceanBlue` (`deepSlate`) | `#0D3E7C` | Secondary text on light surfaces, dark card/input surface, hero gradient |
+| `cobaltBlue` (`primary`) | `#1579E6` | Focus rings, primary icons/accents, active indicators |
+| `skyBlue` (`glacierCyan`) | `#5BAFF9` | Signature CTA button fill, active highlights, OTP focus ring |
+| `softIce` (`silverGray`) | `#B9DEFF` | Card/input borders, secondary text on dark surfaces, disabled light fills |
+| `frostMist` (`iceMist`) | `#EAF6FF` | Light page gradient base (`bgPage`), primary text on dark surfaces |
+
+### Background Gradients (`AppGradients`)
+- **`lightPageBackground`**: `#EAF6FF` → `#D4E9FF` → `#F4FAFF` (applied across all internal screens via `AppShell`)
+- **`darkHeroCard`**: `#0A1F44` → `#0D3E7C` → `#1257AD` (Hero greeting card & Assignment Confirmation header)
+- **`darkAuthBackground`**: `#0A1F44` → `#0B2A59` → `#06132B` (Intro / Login / OTP / Verified flow)
 
 ---
 
@@ -57,7 +61,7 @@ Used across all authenticated screens (Employee Dashboard, Admin Dashboard, Subm
 
 | State | Foreground (`AppColors`) | Background (`*Soft`) | Usage |
 |---|---|---|---|
-| **Success** | `#15803D` (`success`) | `#ECFDF5` (`successSoft`) | `RESOLVED`, `CLOSED`, `Active`, success `AlertBanner` |
+| **Success** | `#4D6B17` (`success`, Olive Luxe) | `#F5FAE6` (`successSoft`, Cream-Sage) | `RESOLVED`, `CLOSED`, `Active`, success `AlertBanner`, Resolved KPI (`#7A9F2A` accent, `#D9EC9A` soft border) |
 | **Warning** | `#B45309` (`warning`) | `#FFFBEB` (`warningSoft`) | `HIGH`, `IN REVIEW`, warning `AlertBanner` |
 | **Danger** | `#B91C1C` (`danger`) | `#FEF2F2` (`dangerSoft`) | `URGENT`, `OVERDUE`, `Inactive`, error `AlertBanner`, validation errors |
 | **Info** | `#75C2DB` (`primary`) | `#E4F2F7` (`primarySoft`) | `MEDIUM`, `IN PROGRESS`, info `AlertBanner` |

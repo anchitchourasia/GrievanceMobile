@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gms_mobile/core/storage/secure_session_storage.dart';
 import 'package:gms_mobile/core/theme/app_theme.dart';
 import 'package:gms_mobile/core/theme/otp_dark_theme.dart';
+import 'package:gms_mobile/l10n/app_localizations.dart';
 import 'package:gms_mobile/models/auth_models.dart';
 import 'package:gms_mobile/models/grievance_models.dart';
 import 'package:gms_mobile/models/notification_models.dart';
@@ -17,6 +18,15 @@ class _FakeSessionStorage implements SessionStorage {
   String? _token;
   int? _expiresAt;
   AuthUser? _user;
+  String? _locale;
+
+  @override
+  Future<String?> readLocale() async => _locale;
+
+  @override
+  Future<void> saveLocale(String languageCode) async {
+    _locale = languageCode;
+  }
 
   @override
   Future<void> clearSession() async {
@@ -126,6 +136,8 @@ void main() {
           ],
           child: MaterialApp(
             theme: OtpDarkTheme.themeData,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: const LoginScreen(),
           ),
         ),
@@ -168,6 +180,8 @@ void main() {
           ],
           child: MaterialApp(
             theme: OtpDarkTheme.themeData,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: const LoginScreen(),
           ),
         ),
@@ -249,11 +263,24 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        theme: OtpDarkTheme.themeData,
-        home: const MediaQuery(
-          data: MediaQueryData(size: Size(390, 844), disableAnimations: true),
-          child: IntroScreen(),
+      ProviderScope(
+        overrides: [
+          sessionStorageProvider.overrideWithValue(_FakeSessionStorage()),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) => MaterialApp(
+            theme: OtpDarkTheme.themeData,
+            locale: ref.watch(localeProvider),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const MediaQuery(
+              data: MediaQueryData(
+                size: Size(390, 844),
+                disableAnimations: true,
+              ),
+              child: IntroScreen(),
+            ),
+          ),
         ),
       ),
     );
@@ -265,6 +292,12 @@ void main() {
     expect(find.text('Voice & file evidence'), findsOneWidget);
     expect(find.text('Live SLA tracking'), findsOneWidget);
     expect(find.text('Get Started'), findsOneWidget);
+
+    // Switch to Hindi via top-right toggle
+    await tester.tap(find.text('हिं'));
+    await tester.pumpAndSettle();
+    expect(find.text('शुरू करें'), findsOneWidget);
+    expect(find.text('कार्यस्थल शिकायत पोर्टल'), findsOneWidget);
   });
 
   testWidgets('GrievanceCard does not overflow when all badges are present', (
@@ -286,6 +319,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(
             width: 360,

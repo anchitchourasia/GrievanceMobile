@@ -120,7 +120,9 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
     final mobile = _userMobileCtrl.text.trim();
     if (fullName.isEmpty || email.isEmpty || mobile.isEmpty) return;
     try {
-      await ref.read(adminServiceProvider).createUser(
+      await ref
+          .read(adminServiceProvider)
+          .createUser(
             fullName: fullName,
             email: email,
             mobile: mobile,
@@ -305,9 +307,7 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
                     child: TextField(
                       controller: _catSlaCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'SLA (hrs)',
-                      ),
+                      decoration: const InputDecoration(labelText: 'SLA (hrs)'),
                     ),
                   ),
                 ],
@@ -347,7 +347,9 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
                       Text(
                         'Default SLA: ${c.defaultSlaHours} hrs',
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.textMuted),
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -424,7 +426,9 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
                       decoration: const InputDecoration(labelText: 'Role'),
                       items: const [
                         DropdownMenuItem(
-                            value: 'EMPLOYEE', child: Text('EMPLOYEE')),
+                          value: 'EMPLOYEE',
+                          child: Text('EMPLOYEE'),
+                        ),
                         DropdownMenuItem(value: 'ADMIN', child: Text('ADMIN')),
                       ],
                       onChanged: (v) =>
@@ -436,8 +440,9 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
                     child: DropdownButtonFormField<int?>(
                       initialValue: _userDeptId,
                       isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Department'),
+                      decoration: const InputDecoration(
+                        labelText: 'Department',
+                      ),
                       items: [
                         const DropdownMenuItem<int?>(
                           value: null,
@@ -490,12 +495,16 @@ class _AdminManageScreenState extends ConsumerState<AdminManageScreen>
                       Text(
                         '${u.email} · ${u.mobile}',
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary),
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       Text(
                         '${u.role}${u.departmentName != null ? ' · ${u.departmentName}' : ''}',
                         style: const TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),

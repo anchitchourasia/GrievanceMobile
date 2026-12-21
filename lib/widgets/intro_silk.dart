@@ -18,16 +18,16 @@ class SilkFold {
   final (Color, Color) tint;
 }
 
-/// System-palette folds (`obsidian`, `deepSlate`, `slateCharcoal`, `steelGray`,
-/// `glacierCyan`, `iceMist`) inspired by `E:\GS\login_app`.
+/// Glacier Blue silk folds (`#0A1F44`, `#0D3E7C`, `#1579E6`, `#5BAFF9`, `#B9DEFF`, `#EAF6FF`)
+/// inspired by `E:\GS\login_app`.
 const List<SilkFold> gmsIntroFolds = [
-  SilkFold((-0.6, -0.6, -0.6, -0.6), (Color(0xFF16191D), Color(0xFF111317))),
-  SilkFold((0.40, 0.64, -0.16, -0.08), (Color(0xFF282E36), Color(0xFF1C1F23))),
-  SilkFold((0.44, 0.70, 0.00, 0.08), (Color(0xFF343A44), Color(0xFF232830))),
-  SilkFold((0.49, 0.76, 0.16, 0.24), (Color(0xFF4A5464), Color(0xFF343A44))),
-  SilkFold((0.54, 0.82, 0.32, 0.40), (Color(0xFF75C2DB), Color(0xFF4A5464))),
-  SilkFold((0.58, 0.87, 0.46, 0.56), (Color(0xFFCBDCE8), Color(0xFF6D727F))),
-  SilkFold((0.62, 0.94, 0.60, 0.74), (Color(0xFF22272E), Color(0xFF1C1F23))),
+  SilkFold((-0.6, -0.6, -0.6, -0.6), (Color(0xFF06132B), Color(0xFF040C1C))),
+  SilkFold((0.40, 0.64, -0.16, -0.08), (Color(0xFF0A1F44), Color(0xFF071735))),
+  SilkFold((0.44, 0.70, 0.00, 0.08), (Color(0xFF0D3E7C), Color(0xFF0A1F44))),
+  SilkFold((0.49, 0.76, 0.16, 0.24), (Color(0xFF1257AD), Color(0xFF0D3E7C))),
+  SilkFold((0.54, 0.82, 0.32, 0.40), (Color(0xFF1579E6), Color(0xFF0D3E7C))),
+  SilkFold((0.58, 0.87, 0.46, 0.56), (Color(0xFF5BAFF9), Color(0xFF1579E6))),
+  SilkFold((0.62, 0.94, 0.60, 0.74), (Color(0xFF091B3A), Color(0xFF06132B))),
 ];
 
 /// Drives the silk animations on each frame.

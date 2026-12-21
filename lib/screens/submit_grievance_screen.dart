@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/grievance_models.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
@@ -44,6 +45,8 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
   @override
   void initState() {
     super.initState();
+    final appLang = ref.read(localeProvider).languageCode;
+    _selectedLanguage = appLang == 'hi' ? 'hi-IN' : 'en-IN';
     _loadMetadata();
   }
 
@@ -220,8 +223,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
         .cast<Category?>()
         .firstOrNull;
 
+    final l10n = AppLocalizations.of(context);
     return AppShell(
-      title: 'Submit Grievance',
+      title: l10n.submitGrievanceTitle,
       body: _loadingMeta
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -236,7 +240,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                         TextButton.icon(
                           onPressed: () => context.go('/employee'),
                           icon: const Icon(Icons.arrow_back, size: 18),
-                          label: const Text('Back to My Grievances'),
+                          label: Text(l10n.backToMyGrievances),
                         ),
                       ],
                     ),
@@ -255,9 +259,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Category *',
-                            style: TextStyle(
+                          Text(
+                            l10n.categoryLabel,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -281,7 +285,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                           if (selectedCat != null) ...[
                             const SizedBox(height: 4),
                             Text(
-                              'Default SLA: ${selectedCat.defaultSlaHours} hours',
+                              l10n.defaultSlaHours(selectedCat.defaultSlaHours),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textMuted,
@@ -289,9 +293,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             ),
                           ],
                           const SizedBox(height: 14),
-                          const Text(
-                            'Department *',
-                            style: TextStyle(
+                          Text(
+                            l10n.departmentLabel,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -335,9 +339,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Priority',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.priorityLabel,
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.textPrimary,
@@ -377,9 +381,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Language',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.languageLabel,
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.textPrimary,
@@ -409,9 +413,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             ],
                           ),
                           const SizedBox(height: 14),
-                          const Text(
-                            'Subject *',
-                            style: TextStyle(
+                          Text(
+                            l10n.subjectLabel,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -421,16 +425,16 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                           TextFormField(
                             controller: _titleController,
                             maxLength: 200,
-                            decoration: const InputDecoration(
-                              hintText: 'Brief subject of your grievance',
+                            decoration: InputDecoration(
+                              hintText: l10n.subjectHint,
                             ),
                             validator: (v) {
                               final trimmed = v?.trim() ?? '';
                               if (trimmed.isEmpty) {
-                                return 'Subject is required';
+                                return l10n.subjectRequired;
                               }
                               if (trimmed.length > 200) {
-                                return 'Subject must be 200 characters or fewer';
+                                return l10n.subjectMaxLen;
                               }
                               return null;
                             },
@@ -439,9 +443,9 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'Description *',
-                                style: TextStyle(
+                              Text(
+                                l10n.descriptionLabel,
+                                style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
@@ -458,8 +462,8 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                 ),
                                 label: Text(
                                   _isListening
-                                      ? 'Stop Dictation'
-                                      : 'Voice Input ($_selectedLanguage)',
+                                      ? l10n.stopDictation
+                                      : l10n.voiceInput(_selectedLanguage),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: _isListening
@@ -474,18 +478,17 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             controller: _descriptionController,
                             minLines: 4,
                             maxLines: 8,
-                            decoration: const InputDecoration(
-                              hintText:
-                                  'Describe the issue in detail (or use voice dictation)...',
+                            decoration: InputDecoration(
+                              hintText: l10n.descriptionHint,
                             ),
                             validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Description is required'
+                                ? l10n.descriptionRequired
                                 : null,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Attachment (Optional, max 10 MB)',
-                            style: TextStyle(
+                          Text(
+                            l10n.attachmentLabel,
+                            style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
@@ -496,7 +499,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             OutlinedButton.icon(
                               onPressed: _pickFile,
                               icon: const Icon(Icons.attach_file, size: 18),
-                              label: const Text('Choose File (max 10 MB)'),
+                              label: Text(l10n.chooseFile),
                             )
                           else
                             Container(
@@ -546,17 +549,17 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                             contentPadding: EdgeInsets.zero,
                             value: _isAnonymous,
                             onChanged: (v) => setState(() => _isAnonymous = v),
-                            title: const Text(
-                              'Submit Anonymously',
-                              style: TextStyle(
+                            title: Text(
+                              l10n.submitAnonymously,
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
                             ),
-                            subtitle: const Text(
-                              'Your name and user ID will be hidden ("Anonymous") from HR Admins.',
-                              style: TextStyle(
+                            subtitle: Text(
+                              l10n.submitAnonymouslySubtitle,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.textMuted,
                               ),
@@ -576,7 +579,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text('Submit Grievance'),
+                                  : Text(l10n.submitGrievanceBtn),
                             ),
                           ),
                         ],

@@ -128,8 +128,8 @@ class GrievanceAttachment {
 
   String get displayName =>
       (originalFileName != null && originalFileName!.isNotEmpty)
-          ? originalFileName!
-          : fileName;
+      ? originalFileName!
+      : fileName;
 
   String get formattedSizeMb {
     if (fileSize == null) return '';
@@ -178,14 +178,17 @@ class GrievanceReply {
       id: (json['id'] as num?)?.toInt() ?? 0,
       message: json['message']?.toString() ?? '',
       isInternalNote: json['isInternalNote'] as bool? ?? false,
-      createdByUserId: (json['createdByUserId'] as num?)?.toInt() ??
+      createdByUserId:
+          (json['createdByUserId'] as num?)?.toInt() ??
           (userMap?['id'] as num?)?.toInt(),
-      createdByName: json['createdByName']?.toString() ??
-          userMap?['fullName']?.toString(),
-      createdByRole: json['createdByRole']?.toString() ??
+      createdByName:
+          json['createdByName']?.toString() ?? userMap?['fullName']?.toString(),
+      createdByRole:
+          json['createdByRole']?.toString() ??
           json['senderRole']?.toString() ??
           userMap?['role']?.toString(),
-      createdByDepartment: json['createdByDepartment']?.toString() ??
+      createdByDepartment:
+          json['createdByDepartment']?.toString() ??
           json['departmentName']?.toString() ??
           userMap?['departmentName']?.toString(),
       createdAt: json['createdAt']?.toString(),
@@ -240,10 +243,9 @@ class Grievance {
   final List<GrievanceAttachment> attachments;
   final List<GrievanceReply> replies;
 
-  String get displayTicket =>
-      (ticketNumber != null && ticketNumber!.isNotEmpty)
-          ? ticketNumber!
-          : '#$id';
+  String get displayTicket => (ticketNumber != null && ticketNumber!.isNotEmpty)
+      ? ticketNumber!
+      : '#$id';
 
   String get displaySubmitter =>
       isAnonymous ? 'Anonymous' : (createdByName ?? 'Employee');
@@ -270,14 +272,18 @@ class Grievance {
       language: json['language']?.toString() ?? 'en-IN',
       categoryId: (json['categoryId'] as num?)?.toInt(),
       categoryName: json['categoryName']?.toString(),
-      departmentId: (json['departmentId'] as num?)?.toInt() ??
+      departmentId:
+          (json['departmentId'] as num?)?.toInt() ??
           (departmentMap?['id'] as num?)?.toInt(),
-      departmentName: json['departmentName']?.toString() ??
+      departmentName:
+          json['departmentName']?.toString() ??
           departmentMap?['name']?.toString(),
-      assignedToUserId: (json['assignedToUserId'] as num?)?.toInt() ??
+      assignedToUserId:
+          (json['assignedToUserId'] as num?)?.toInt() ??
           (json['assignedToId'] as num?)?.toInt() ??
           (assignedToMap?['id'] as num?)?.toInt(),
-      assignedToName: json['assignedToName']?.toString() ??
+      assignedToName:
+          json['assignedToName']?.toString() ??
           json['assignedToUserName']?.toString() ??
           assignedToMap?['fullName']?.toString() ??
           assignedToMap?['name']?.toString(),

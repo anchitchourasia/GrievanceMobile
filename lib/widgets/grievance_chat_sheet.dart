@@ -232,8 +232,10 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                 Container(
                   width: double.infinity,
                   color: AppColors.dangerSoft,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Text(
                     _error!,
                     style: const TextStyle(
@@ -545,8 +547,8 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                   decoration: BoxDecoration(
                     color: canSend
                         ? (_isInternalNote
-                            ? AppColors.warning
-                            : AppColors.glacierCyan)
+                              ? AppColors.warning
+                              : AppColors.glacierCyan)
                         : AppColors.iceMist,
                     shape: BoxShape.circle,
                   ),
@@ -563,8 +565,8 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                           Icons.arrow_upward_rounded,
                           color: canSend
                               ? (_isInternalNote
-                                  ? Colors.white
-                                  : AppColors.obsidian)
+                                    ? Colors.white
+                                    : AppColors.obsidian)
                               : AppColors.steelGray,
                           size: 21,
                         ),
@@ -778,15 +780,17 @@ class _GroupChatBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
-        mainAxisAlignment:
-            isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isMe
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isMe) ...[
             CircleAvatar(
               radius: 16,
-              backgroundColor:
-                  isComplainant ? AppColors.glacierCyan : AppColors.obsidian,
+              backgroundColor: isComplainant
+                  ? AppColors.glacierCyan
+                  : AppColors.obsidian,
               child: Text(
                 initial,
                 style: TextStyle(
@@ -827,7 +831,9 @@ class _GroupChatBubble extends StatelessWidget {
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         margin: const EdgeInsets.only(bottom: 7),
                         decoration: BoxDecoration(
                           color: AppColors.warning.withValues(alpha: 0.14),
@@ -836,8 +842,11 @@ class _GroupChatBubble extends StatelessWidget {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.lock_outline,
-                                size: 13, color: AppColors.warning),
+                            Icon(
+                              Icons.lock_outline,
+                              size: 13,
+                              color: AppColors.warning,
+                            ),
                             SizedBox(width: 5),
                             Flexible(
                               child: Text(
@@ -870,19 +879,22 @@ class _GroupChatBubble extends StatelessWidget {
                                 color: isInternal
                                     ? AppColors.obsidian
                                     : (isComplainant
-                                        ? AppColors.obsidian
-                                        : AppColors.deepSlate),
+                                          ? AppColors.obsidian
+                                          : AppColors.deepSlate),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: isComplainant
                                     ? AppColors.glacierCyan
                                     : AppColors.iceMist,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadii.pill),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.pill,
+                                ),
                               ),
                               child: Text(
                                 badgeText,

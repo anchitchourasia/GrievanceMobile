@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/grievance_models.dart';
 import 'animated_entrance.dart';
 import 'status_badges.dart';
@@ -105,14 +106,16 @@ class GrievanceCard extends StatelessWidget {
                                   ),
                                 ),
                                 if (grievance.isOverdue)
-                                  const StatusPill(
-                                    label: 'OVERDUE',
+                                  StatusPill(
+                                    label: AppLocalizations.of(context).overdue,
                                     foreground: AppColors.danger,
                                     background: AppColors.dangerSoft,
                                   ),
                                 if (grievance.isAnonymous)
-                                  const StatusPill(
-                                    label: 'Anonymous',
+                                  StatusPill(
+                                    label: AppLocalizations.of(
+                                      context,
+                                    ).anonymous,
                                     foreground: AppColors.textSecondary,
                                     background: AppColors.bgSubtle,
                                   ),
@@ -166,6 +169,19 @@ class GrievanceCard extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
+                                if (!grievance.isOverdue &&
+                                    grievance.slaDueAt != null &&
+                                    grievance.slaDueAt!.isNotEmpty) ...[
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.successAccent,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
                                 const Icon(
                                   Icons.schedule,
                                   size: 14,
@@ -203,6 +219,7 @@ class KpiStatCard extends StatelessWidget {
     required this.label,
     required this.value,
     this.accentColor = AppColors.glacierCyan,
+    this.badgeBackground,
     this.icon,
     this.onTap,
     this.isSelected = false,
@@ -211,6 +228,7 @@ class KpiStatCard extends StatelessWidget {
   final String label;
   final int value;
   final Color accentColor;
+  final Color? badgeBackground;
   final IconData? icon;
   final VoidCallback? onTap;
   final bool isSelected;
@@ -273,7 +291,7 @@ class KpiStatCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected
                     ? AppColors.glacierCyan
-                    : accentColor.withValues(alpha: 0.14),
+                    : (badgeBackground ?? accentColor.withValues(alpha: 0.14)),
                 shape: BoxShape.circle,
               ),
               child: Icon(

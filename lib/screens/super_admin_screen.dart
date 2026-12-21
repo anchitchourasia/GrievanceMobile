@@ -80,7 +80,9 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
       _error = null;
     });
     try {
-      await ref.read(superAdminServiceProvider).createCompany(
+      await ref
+          .read(superAdminServiceProvider)
+          .createCompany(
             name: name,
             code: code,
             planType: _planType,

@@ -27,10 +27,7 @@ class AuthService {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
         '/auth/otp/verify',
-        data: {
-          'identifier': identifier.trim(),
-          'otp': otp.trim(),
-        },
+        data: {'identifier': identifier.trim(), 'otp': otp.trim()},
       );
       return OtpVerifyResponse.fromJson(response.data ?? const {});
     } on DioException catch (e) {

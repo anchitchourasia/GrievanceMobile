@@ -51,8 +51,9 @@ class GrievanceService {
 
   Future<Grievance> getGrievanceById(int id) async {
     try {
-      final response =
-          await _client.dio.get<Map<String, dynamic>>('/grievances/$id');
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/grievances/$id',
+      );
       return Grievance.fromJson(response.data ?? const {});
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
@@ -113,7 +114,8 @@ class GrievanceService {
     try {
       final dir = await getTemporaryDirectory();
       final sanitized = fileName.replaceAll(RegExp(r'[^\w.\-]'), '_');
-      final targetPath = '${dir.path}/gms_${grievanceId}_${attachmentId}_$sanitized';
+      final targetPath =
+          '${dir.path}/gms_${grievanceId}_${attachmentId}_$sanitized';
       await _client.dio.download(
         '/grievances/$grievanceId/attachments/$attachmentId',
         targetPath,
@@ -132,10 +134,7 @@ class GrievanceService {
     try {
       await _client.dio.post<dynamic>(
         '/grievances/$grievanceId/replies',
-        data: {
-          'message': message.trim(),
-          'isInternalNote': isInternalNote,
-        },
+        data: {'message': message.trim(), 'isInternalNote': isInternalNote},
       );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);

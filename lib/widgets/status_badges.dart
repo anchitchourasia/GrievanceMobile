@@ -8,12 +8,14 @@ class StatusPill extends StatelessWidget {
     required this.label,
     required this.foreground,
     required this.background,
+    this.borderColor,
     this.icon,
   });
 
   final String label;
   final Color foreground;
   final Color background;
+  final Color? borderColor;
   final IconData? icon;
 
   @override
@@ -23,7 +25,9 @@ class StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: foreground.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: borderColor ?? foreground.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -90,6 +94,7 @@ Widget buildGrievanceStatusBadge(String status) {
         label: status.toUpperCase(),
         foreground: AppColors.success,
         background: AppColors.successSoft,
+        borderColor: AppColors.successBorder,
         icon: Icons.check_circle_outline,
       );
     case 'IN_PROGRESS':
@@ -123,6 +128,7 @@ Widget buildActiveBadge(bool isActive) {
           label: 'Active',
           foreground: AppColors.success,
           background: AppColors.successSoft,
+          borderColor: AppColors.successBorder,
         )
       : const StatusPill(
           label: 'Inactive',
@@ -177,7 +183,11 @@ class AlertBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: fg.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: isSuccess
+              ? AppColors.successAccent
+              : fg.withValues(alpha: 0.35),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

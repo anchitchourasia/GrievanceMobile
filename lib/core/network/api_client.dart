@@ -64,7 +64,8 @@ class ApiException implements Exception {
         case 404:
           return const ApiException(
             statusCode: 404,
-            message: 'No registered user found for that mobile number or email.',
+            message:
+                'No registered user found for that mobile number or email.',
           );
         case 423:
           return const ApiException(
@@ -98,23 +99,28 @@ class ApiClient {
   ApiClient({
     required SessionStorage sessionStorage,
     void Function()? onUnauthorized,
+    String Function()? getLanguageCode,
     Dio? dio,
-  })  : _sessionStorage = sessionStorage,
-        _onUnauthorized = onUnauthorized,
-        dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: AppConfig.baseApiUrl,
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 30),
-                headers: {
-                  'Accept': 'application/json',
-                },
-              ),
-            ) {
+  }) : _sessionStorage = sessionStorage,
+       _onUnauthorized = onUnauthorized,
+       _getLanguageCode = getLanguageCode,
+       dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: AppConfig.baseApiUrl,
+               connectTimeout: const Duration(seconds: 15),
+               receiveTimeout: const Duration(seconds: 30),
+               headers: {'Accept': 'application/json'},
+             ),
+           ) {
     this.dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          final lang = _getLanguageCode?.call();
+          if (lang != null && lang.isNotEmpty) {
+            options.headers['Accept-Language'] = lang;
+          }
           final isOtpEndpoint = options.path.startsWith('/auth/otp/');
           if (!isOtpEndpoint) {
             final expired = await _sessionStorage.isTokenExpired();
@@ -145,5 +151,6 @@ class ApiClient {
 
   final SessionStorage _sessionStorage;
   final void Function()? _onUnauthorized;
+  final String Function()? _getLanguageCode;
   final Dio dio;
 }

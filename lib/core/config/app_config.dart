@@ -18,6 +18,7 @@ class AppConfig {
   static const String tokenStorageKey = 'gms_auth_token';
   static const String expiresAtStorageKey = 'gms_auth_expires_at';
   static const String userStorageKey = 'gms_auth_user';
+  static const String localeStorageKey = 'gms_app_locale';
 
   static const int maxAttachmentBytes = 10 * 1024 * 1024; // 10 MB
 }

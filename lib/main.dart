@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'l10n/app_localizations.dart';
 import 'providers/app_providers.dart';
 
 void main() {
@@ -17,12 +18,16 @@ class GmsMobileApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
     final router = ref.watch(appRouterProvider);
+    final locale = ref.watch(localeProvider);
 
     if (!authState.isInitialized) {
       return MaterialApp(
         title: 'GMS',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: const Scaffold(
           backgroundColor: AppColors.bgPage,
           body: Center(child: CircularProgressIndicator()),
@@ -34,6 +39,9 @@ class GmsMobileApp extends ConsumerWidget {
       title: 'GMS',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
     );
   }

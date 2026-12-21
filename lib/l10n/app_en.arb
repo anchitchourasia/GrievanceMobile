@@ -1,0 +1,130 @@
+{
+  "@@locale": "en",
+  "appName": "GMS",
+  "languageEnglish": "English",
+  "languageHindi": "हिन्दी",
+  "shortEn": "EN",
+  "shortHi": "हिं",
+  "refresh": "Refresh",
+  "cancel": "Cancel",
+  "close": "Close",
+  "submit": "Submit",
+  "back": "Back",
+  "active": "Active",
+  "inactive": "Inactive",
+  "anonymous": "Anonymous",
+  "overdue": "OVERDUE",
+  "all": "All",
+  "listen": "Listen",
+  "stopListening": "Stop",
+
+  "introBadge": "WORKPLACE GRIEVANCE PORTAL",
+  "introHeadline": "Your voice,\nheard safely.",
+  "introSubtitle": "Confidential reporting and transparent resolution tracking in one place.",
+  "introFeature1Title": "Anonymous or named",
+  "introFeature1Subtitle": "Choose full privacy whenever you need to raise a concern.",
+  "introFeature2Title": "Voice & file evidence",
+  "introFeature2Subtitle": "Dictate in English or Hindi and attach documents up to 10 MB.",
+  "introFeature3Title": "Live SLA tracking",
+  "introFeature3Subtitle": "Follow status updates, replies, and notifications in real time.",
+  "getStarted": "Get Started",
+
+  "phoneTitle": "Phone number",
+  "phoneSubtitle": "Enter your phone number to receive a 6-digit verification code.",
+  "phoneHint": "Your phone number",
+  "continueLabel": "Continue",
+  "sendingOtp": "Sending OTP...",
+  "testAccountsLabel": "Pre-seeded Test Accounts (Dev / QA)",
+  "enterOtpTitle": "Enter verification code",
+  "enterOtpSubtitle": "We sent a 6-digit code to {phone}",
+  "@enterOtpSubtitle": {
+    "placeholders": {
+      "phone": { "type": "String" }
+    }
+  },
+  "verifyingOtp": "Verifying code...",
+  "resendCodeIn": "Resend code in {seconds}s",
+  "@resendCodeIn": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "resendCode": "Resend code",
+  "verifiedTitle": "You're verified",
+  "verifiedSubtitle": "{phone} is now confirmed.",
+  "@verifiedSubtitle": {
+    "placeholders": {
+      "phone": { "type": "String" }
+    }
+  },
+  "startOver": "Start over",
+
+  "sessionVerified": "Session verified",
+  "signOut": "Sign Out",
+  "notificationsTooltip": "Notifications",
+  "verifySessionTooltip": "Verify Session",
+  "switchLanguageTooltip": "Switch Language (English / हिन्दी)",
+
+  "myGrievances": "My Grievances",
+  "newGrievance": "New Grievance",
+  "totalLabel": "Total",
+  "openLabel": "Open",
+  "resolvedLabel": "Resolved",
+  "overdueLabel": "Overdue",
+  "noGrievancesTitle": "No grievances found",
+  "noGrievancesSubtitle": "Tap \"New Grievance\" to raise a workplace concern.",
+
+  "submitGrievanceTitle": "Submit Grievance",
+  "backToMyGrievances": "Back to My Grievances",
+  "categoryLabel": "Category *",
+  "defaultSlaHours": "Default SLA: {hours} hours",
+  "@defaultSlaHours": {
+    "placeholders": {
+      "hours": { "type": "int" }
+    }
+  },
+  "departmentLabel": "Department *",
+  "priorityLabel": "Priority",
+  "languageLabel": "Language",
+  "subjectLabel": "Subject *",
+  "subjectHint": "Brief subject of your grievance",
+  "subjectRequired": "Subject is required",
+  "subjectMaxLen": "Subject must be 200 characters or fewer",
+  "descriptionLabel": "Description *",
+  "descriptionHint": "Describe the issue in detail (or use voice dictation)...",
+  "descriptionRequired": "Description is required",
+  "voiceInput": "Voice Input ({lang})",
+  "@voiceInput": {
+    "placeholders": {
+      "lang": { "type": "String" }
+    }
+  },
+  "stopDictation": "Stop Dictation",
+  "attachmentLabel": "Attachment (Optional, max 10 MB)",
+  "chooseFile": "Choose File (max 10 MB)",
+  "removeLabel": "Remove",
+  "submitAnonymously": "Submit Anonymously",
+  "submitAnonymouslySubtitle": "Your name and user ID will be hidden (\"Anonymous\") from HR Admins.",
+  "submitGrievanceBtn": "Submit Grievance",
+  "selectCatAndDeptError": "Please select both a category and department.",
+
+  "notificationsTitle": "Notifications",
+  "markAllRead": "Mark all read",
+  "noNotificationsTitle": "You're all caught up",
+  "noNotificationsSubtitle": "No notifications yet.",
+
+  "statusSubmitted": "SUBMITTED",
+  "statusInReview": "IN REVIEW",
+  "statusInProgress": "IN PROGRESS",
+  "statusResolved": "RESOLVED",
+  "statusClosed": "CLOSED",
+
+  "priorityLow": "LOW",
+  "priorityMedium": "MEDIUM",
+  "priorityHigh": "HIGH",
+  "priorityUrgent": "URGENT",
+
+  "accessDenied": "Access Denied",
+  "unauthorizedMessage": "You do not have permission to view this page.",
+  "returnToLogin": "Return to Login"
+}

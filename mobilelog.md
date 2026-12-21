@@ -1,10 +1,11 @@
 # mobilelog — GMS Mobile (`gms_mobile`) Complete Project Context & Logs
 
 > **Generated**: `2026-12-21T10:11:31+05:30`  
+> **Last Updated**: `2026-12-21T13:37:03+05:30`  
 > **Workspace**: `E:\GS\GS_MOBILE`  
 > **Package Name**: `gms_mobile` (`version: 1.0.0+1`, `publish_to: 'none'`)  
-> **Android App Label**: `HEG` (`applicationId: com.example.flutter_demo_app`)  
-> **iOS Bundle Name**: `flutter_demo_app` / Display Name: `Flutter Demo App`
+> **Android App Label**: `GMS` (`applicationId: com.example.flutter_demo_app`)  
+> **iOS Bundle Name**: `GMS` / Display Name: `GMS`
 
 ---
 
@@ -328,3 +329,42 @@ Result: 3 passed, 1 failed.
 4. **Clean up app identifiers before release**: Replace `com.example.flutter_demo_app` / `Flutter Demo App` and configure proper release signing in `android/app/build.gradle.kts`.
 5. **Decide on `shaders/liquid_glass.frag`**: Either register it under `flutter.shaders` in `pubspec.yaml` and wire it into the UI, or remove it if unused.
 6. **Keep `MOBILE_REPLICA_SPEC.md` in sync**: Document the new Notifications module, `GrievanceChatSheet`, `AssignmentConfirmationScreen`, updated theme palette, and updated Super Admin company creation fields.
+
+---
+
+## 10. Task & Change Log (`2026-12-21`)
+
+### 10.1 Intro & System-Synced OTP Auth Flow
+- Built animated `IntroScreen` (`/intro`) with `IntroSilk`, `GmsBrandMark`, and `IntroTrailingPanel`, plus `CustomTransitionPage` + `Hero('gms_brand_mark')` transition into `LoginScreen`.
+- Centered the phone input on `LoginScreen` with smooth keyboard slide-up (`OtpDarkDurations.keyboardSlide`), and unified `OtpDarkColors` / `OtpDarkTheme` with `AppColors` (`obsidian`, `deepSlate`, `slateCharcoal`, `steelGray`, `silverGray`, `iceMist`, `glacierCyan`).
+
+### 10.2 `GrievanceCard` & `StatusPill` Overflow Fix
+- Replaced the rigid header `Row` in `lib/widgets/grievance_card.dart` with `Wrap(spacing: 6, runSpacing: 6)` and wrapped `StatusPill` text in `Flexible` + `TextOverflow.ellipsis` in `lib/widgets/status_badges.dart`.
+- Added regression test `GrievanceCard does not overflow when all badges are present` in `test/widget_test.dart`.
+
+### 10.3 UI & Color Palette Documentation
+- Created `UI_AND_COLOR_GUIDE.md` as the authoritative reference for the 7-color palette, light/dark theme tokens, radii, shadows, typography, component specs, and motion timings.
+
+### 10.4 App Logo & Rename to `GMS`
+- Cropped `assets/GMS_LOGO.png` into square `assets/gms_app_icon.png` (`1024×1024`) and generated all Android (`mipmap-*`, `drawable-*`, `ic_launcher_background: #1C1F23`), iOS (`AppIcon.appiconset`), and Web (`favicon.png`, `web/icons/*`) icons.
+- Renamed the app to `GMS` in `android/app/src/main/AndroidManifest.xml`, `ios/Runner/Info.plist`, `web/index.html`, `web/manifest.json`, and `lib/main.dart`.
+- Registered `assets/gms_app_icon.png` and `assets/GMS_LOGO.png` in `pubspec.yaml` and wired the icon into `AppShell`.
+
+### 10.5 Submit Grievance Form Updates
+- Updated `lib/screens/submit_grievance_screen.dart` so **Department** defaults to **HR** from `GET /api/v1/departments` as a read-only field (no dropdown), while still sending its `id` as `departmentId`.
+- Renamed the `"Title *"` field label, placeholder, and validation messages to `"Subject *"` while keeping the `title` API payload key unchanged.
+
+### 10.6 Bilingual English / हिन्दी Support (`l10n`)
+- Enabled `flutter_localizations` + `generate: true` in `pubspec.yaml` (`intl: ^0.20.2`), added `l10n.yaml`, and created `lib/l10n/app_en.arb` and `lib/l10n/app_hi.arb`.
+- Added `localeProvider` (`LocaleNotifier`) in `lib/providers/app_providers.dart` with persistence in `SecureSessionStorage` and `Accept-Language` header injection in `ApiClient`.
+- Added `LanguageTogglePill` (`EN | हिं`) to `IntroScreen`, `LoginScreen`, and `AppShell`, localized onboarding/auth/employee/notification/card UIs, and defaulted voice dictation to `hi-IN` when Hindi is active.
+
+### 10.7 Employee Home Page vs. Grievances List Split & AppBar Fix
+- Streamlined `EmployeeDashboardScreen` (`/employee`) into a clean KPI Home Page (Hero greeting card + 2×2 KPI grid + **My Grievances** redirect card). Tapping any KPI card redirects to `/employee/grievances?filter=ALL|ACTIVE|URGENT|RESOLVED`.
+- Created `EmployeeGrievancesScreen` (`lib/screens/employee_grievances_screen.dart`) with search, scope chips, priority chips, and pull-to-refresh, registered at `/employee/grievances` in `lib/core/routing/app_router.dart`.
+- Compacted `AppShell` header (`30×30` rounded app icon + tight action buttons) so page titles no longer truncate.
+
+### 10.9 Glacier Blue Theme with Background Gradients (`assets/COLOR/Glacier_blue.jpg`)
+- Replaced Olive Luxe with the unified **Glacier Blue** palette (`#0A1F44`, `#0D3E7C`, `#1579E6`, `#5BAFF9`, `#B9DEFF`, `#EAF6FF`) and cool emerald-teal semantic success (`#0F766E` / `#14B8A6` / `#99F6E4` / `#F0FDFA`) in `lib/core/theme/app_theme.dart`.
+- Added `AppGradients` (`lightPageBackground`, `darkHeroCard`, `darkAuthBackground`) and wired background gradients into `AppShell`, `OtpDarkTheme`, `IntroSilk`, `EmployeeDashboardScreen`, and `AssignmentConfirmationScreen`.
+- Updated `UI_AND_COLOR_GUIDE.md`.

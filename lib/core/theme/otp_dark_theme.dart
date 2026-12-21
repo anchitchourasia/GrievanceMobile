@@ -9,30 +9,30 @@ import 'app_theme.dart';
 class OtpDarkColors {
   OtpDarkColors._();
 
-  // Base canvas & elevated surfaces (from AppColors)
-  static const Color background = AppColors.obsidian; // #1C1F23
-  static const Color backgroundEnd = Color(0xFF15181C); // deep obsidian shade
-  static const Color surface = AppColors.deepSlate; // #343A44
-  static const Color surfaceElevated = AppColors.slateCharcoal; // #4A5464
-  static const Color borderSubtle = AppColors.slateCharcoal; // #4A5464
+  // Base canvas & elevated surfaces (Glacier Blue dark tones)
+  static const Color background = AppColors.abyssNavy; // #0A1F44
+  static const Color backgroundEnd = Color(0xFF06132B); // deep midnight navy
+  static const Color surface = AppColors.oceanBlue; // #0D3E7C
+  static const Color surfaceElevated = Color(0xFF1257AD); // mid cobalt surface
+  static const Color borderSubtle = Color(0xFF1257AD); // crisp cobalt border
 
-  // Signature brand accent (from AppColors)
-  static const Color accentYellow = AppColors.glacierCyan; // #75C2DB
-  static const Color buttonGold = AppColors.glacierCyan; // #75C2DB
-  static const Color buttonGoldPressed = AppColors.iceMist; // #CBDCE8
-  static const Color buttonDisabledBg = AppColors.deepSlate; // #343A44
-  static const Color buttonDisabledText = AppColors.steelGray; // #6D727F
+  // Signature brand accent (Glacier Blue Sky)
+  static const Color accentYellow = AppColors.skyBlue; // #5BAFF9
+  static const Color buttonGold = AppColors.skyBlue; // #5BAFF9
+  static const Color buttonGoldPressed = AppColors.softIce; // #B9DEFF
+  static const Color buttonDisabledBg = AppColors.oceanBlue; // #0D3E7C
+  static const Color buttonDisabledText = AppColors.steelGray; // #5E8AB8
 
-  // Typography colors (from AppColors)
-  static const Color textPrimary = AppColors.iceMist; // #CBDCE8
-  static const Color textSecondary = AppColors.silverGray; // #9D9DA1
-  static const Color textMuted = AppColors.steelGray; // #6D727F
-  static const Color textDark = AppColors.obsidian; // #1C1F23
+  // Typography colors (Glacier Blue)
+  static const Color textPrimary = AppColors.frostMist; // #EAF6FF
+  static const Color textSecondary = AppColors.softIce; // #B9DEFF
+  static const Color textMuted = AppColors.steelGray; // #5E8AB8
+  static const Color textDark = AppColors.abyssNavy; // #0A1F44
 
   // Semantic error & overlays
   static const Color error = AppColors.danger; // #B91C1C
-  static const Color speechMaroon = AppColors.deepSlate; // #343A44
-  static const Color backdropScrim = Color(0xC21C1F23);
+  static const Color speechMaroon = AppColors.oceanBlue; // #0D3E7C
+  static const Color backdropScrim = Color(0xC20A1F44);
 }
 
 class OtpDarkSpacing {
@@ -83,9 +83,9 @@ class OtpDarkTheme {
         onError: Colors.white,
       ),
       textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: AppColors.glacierCyan,
-        selectionColor: Color(0x5575C2DB),
-        selectionHandleColor: AppColors.glacierCyan,
+        cursorColor: AppColors.skyBlue,
+        selectionColor: Color(0x555BAFF9),
+        selectionHandleColor: AppColors.skyBlue,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -111,10 +111,6 @@ class OtpDarkTheme {
   }
 
   static const BoxDecoration backgroundGradient = BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [AppColors.obsidian, Color(0xFF15181C)],
-    ),
+    gradient: AppGradients.darkAuthBackground,
   );
 }

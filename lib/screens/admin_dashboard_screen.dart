@@ -78,7 +78,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       _error = null;
     });
     try {
-      final items = await ref.read(adminServiceProvider).getGrievances(
+      final items = await ref
+          .read(adminServiceProvider)
+          .getGrievances(
             status: _statusFilter,
             categoryId: _categoryFilter,
             departmentId: _departmentFilter,
@@ -138,8 +140,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.glacierCyan.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -272,14 +276,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   KpiStatCard(
                     label: 'Resolved',
                     value: stats.resolved,
-                    accentColor: AppColors.success,
+                    accentColor: AppColors.successAccent,
+                    badgeBackground: AppColors.successSoft,
                     icon: Icons.check_circle_outline,
                     isSelected: _statusFilter == 'RESOLVED' && !_overdueOnly,
                     onTap: () {
                       setState(() {
                         _overdueOnly = false;
-                        _statusFilter =
-                            _statusFilter == 'RESOLVED' ? '' : 'RESOLVED';
+                        _statusFilter = _statusFilter == 'RESOLVED'
+                            ? ''
+                            : 'RESOLVED';
                       });
                       _applyFilters();
                     },
@@ -313,13 +319,21 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     items: const [
                       DropdownMenuItem(value: '', child: Text('All Statuses')),
                       DropdownMenuItem(
-                          value: 'SUBMITTED', child: Text('SUBMITTED')),
+                        value: 'SUBMITTED',
+                        child: Text('SUBMITTED'),
+                      ),
                       DropdownMenuItem(
-                          value: 'IN_REVIEW', child: Text('IN_REVIEW')),
+                        value: 'IN_REVIEW',
+                        child: Text('IN_REVIEW'),
+                      ),
                       DropdownMenuItem(
-                          value: 'IN_PROGRESS', child: Text('IN_PROGRESS')),
+                        value: 'IN_PROGRESS',
+                        child: Text('IN_PROGRESS'),
+                      ),
                       DropdownMenuItem(
-                          value: 'RESOLVED', child: Text('RESOLVED')),
+                        value: 'RESOLVED',
+                        child: Text('RESOLVED'),
+                      ),
                     ],
                     onChanged: (v) => setState(() => _statusFilter = v ?? ''),
                   ),
@@ -330,8 +344,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         child: DropdownButtonFormField<int?>(
                           initialValue: _categoryFilter,
                           isExpanded: true,
-                          decoration:
-                              const InputDecoration(labelText: 'Category'),
+                          decoration: const InputDecoration(
+                            labelText: 'Category',
+                          ),
                           items: [
                             const DropdownMenuItem<int?>(
                               value: null,
@@ -344,8 +359,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               ),
                             ),
                           ],
-                          onChanged: (v) =>
-                              setState(() => _categoryFilter = v),
+                          onChanged: (v) => setState(() => _categoryFilter = v),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -353,8 +367,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         child: DropdownButtonFormField<int?>(
                           initialValue: _departmentFilter,
                           isExpanded: true,
-                          decoration:
-                              const InputDecoration(labelText: 'Department'),
+                          decoration: const InputDecoration(
+                            labelText: 'Department',
+                          ),
                           items: [
                             const DropdownMenuItem<int?>(
                               value: null,
@@ -428,22 +443,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               )
             else
               ..._grievances.asMap().entries.map(
-                    (entry) => StaggeredFadeSlide(
-                      index: entry.key,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: GrievanceCard(
-                          grievance: entry.value,
-                          showSubmitter: true,
-                          onTap: () async {
-                            await context
-                                .push('/admin/grievances/${entry.value.id}');
-                            if (mounted) _loadAll();
-                          },
-                        ),
-                      ),
+                (entry) => StaggeredFadeSlide(
+                  index: entry.key,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GrievanceCard(
+                      grievance: entry.value,
+                      showSubmitter: true,
+                      onTap: () async {
+                        await context.push(
+                          '/admin/grievances/${entry.value.id}',
+                        );
+                        if (mounted) _loadAll();
+                      },
                     ),
                   ),
+                ),
+              ),
           ],
         ),
       ),

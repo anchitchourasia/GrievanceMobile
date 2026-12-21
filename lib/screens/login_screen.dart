@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
 import '../core/theme/otp_dark_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/country_code.dart';
 import '../providers/app_providers.dart';
 import '../widgets/bouncing_dots_overlay.dart';
 import '../widgets/gms_brand_mark.dart';
+import '../widgets/language_toggle_pill.dart';
 import 'otp_verification_screen.dart';
 
 /// System-palette Phone Number entry screen synced with [IntroScreen] and
@@ -229,16 +231,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       child: GmsBrandMark(label: 'HEG · GMS'),
                                     ),
                                   ),
-                                  TextButton(
-                                    onPressed: isSending ? null : _showHelp,
-                                    child: const Text(
-                                      'Help?',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppColors.silverGray,
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const LanguageTogglePill(
+                                        darkSurface: true,
                                       ),
-                                    ),
+                                      const SizedBox(width: 6),
+                                      TextButton(
+                                        onPressed: isSending ? null : _showHelp,
+                                        child: const Text(
+                                          'Help?',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.silverGray,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -264,9 +275,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Phone number',
-                                        style: TextStyle(
+                                      Text(
+                                        AppLocalizations.of(context).phoneTitle,
+                                        style: const TextStyle(
                                           fontSize: 30,
                                           fontWeight: FontWeight.w700,
                                           color: AppColors.iceMist,
@@ -274,9 +285,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ),
                                       ),
                                       const SizedBox(height: 8),
-                                      const Text(
-                                        'Enter your phone number to receive a 6-digit verification code.',
-                                        style: TextStyle(
+                                      Text(
+                                        AppLocalizations.of(
+                                          context,
+                                        ).phoneSubtitle,
+                                        style: const TextStyle(
                                           fontSize: 14,
                                           color: AppColors.silverGray,
                                           height: 1.45,
@@ -400,7 +413,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                               },
                                               onSubmitted: (_) => _continue(),
                                               decoration: InputDecoration(
-                                                hintText: 'Your phone number',
+                                                hintText: AppLocalizations.of(
+                                                  context,
+                                                ).phoneHint,
                                                 hintStyle: const TextStyle(
                                                   color: AppColors.steelGray,
                                                   fontSize: 15,
@@ -510,9 +525,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         size: 16,
                                         color: AppColors.silverGray,
                                       ),
-                                      label: const Text(
-                                        'Pre-seeded Test Accounts (Dev / QA)',
-                                        style: TextStyle(
+                                      label: Text(
+                                        AppLocalizations.of(
+                                          context,
+                                        ).testAccountsLabel,
+                                        style: const TextStyle(
                                           fontSize: 12,
                                           color: AppColors.silverGray,
                                         ),
@@ -588,9 +605,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           const StadiumBorder(),
                                         ),
                                       ),
-                                      child: const Text(
-                                        'Continue',
-                                        style: TextStyle(
+                                      child: Text(
+                                        AppLocalizations.of(
+                                          context,
+                                        ).continueLabel,
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w700,
                                         ),

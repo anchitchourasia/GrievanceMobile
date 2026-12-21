@@ -16,14 +16,14 @@ abstract class SessionStorage {
   Future<AuthUser?> readUser();
   Future<bool> isTokenExpired();
   Future<void> clearSession();
+  Future<String?> readLocale();
+  Future<void> saveLocale(String languageCode);
 }
 
 class SecureSessionStorage implements SessionStorage {
   SecureSessionStorage({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(),
-            );
+    : _storage =
+          storage ?? const FlutterSecureStorage(aOptions: AndroidOptions());
 
   final FlutterSecureStorage _storage;
 
@@ -41,10 +41,7 @@ class SecureSessionStorage implements SessionStorage {
         key: AppConfig.expiresAtStorageKey,
         value: expiresAt.toString(),
       ),
-      _storage.write(
-        key: AppConfig.userStorageKey,
-        value: user.toJsonString(),
-      ),
+      _storage.write(key: AppConfig.userStorageKey, value: user.toJsonString()),
     ]);
   }
 
@@ -57,8 +54,7 @@ class SecureSessionStorage implements SessionStorage {
   }
 
   @override
-  Future<String?> readToken() =>
-      _storage.read(key: AppConfig.tokenStorageKey);
+  Future<String?> readToken() => _storage.read(key: AppConfig.tokenStorageKey);
 
   @override
   Future<int?> readExpiresAt() async {
@@ -94,4 +90,12 @@ class SecureSessionStorage implements SessionStorage {
       _storage.delete(key: AppConfig.userStorageKey),
     ]);
   }
+
+  @override
+  Future<String?> readLocale() =>
+      _storage.read(key: AppConfig.localeStorageKey);
+
+  @override
+  Future<void> saveLocale(String languageCode) =>
+      _storage.write(key: AppConfig.localeStorageKey, value: languageCode);
 }

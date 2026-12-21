@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/otp_dark_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 import '../widgets/bouncing_dots_overlay.dart';
 import '../widgets/otp_illustration.dart';
@@ -414,9 +415,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                                   onPressed: isOverlayVisible
                                                       ? null
                                                       : _resendCode,
-                                                  child: const Text(
-                                                    'Resend code',
-                                                    style: TextStyle(
+                                                  child: Text(
+                                                    AppLocalizations.of(
+                                                      context,
+                                                    ).resendCode,
+                                                    style: const TextStyle(
                                                       fontSize: 14,
                                                       fontWeight:
                                                           FontWeight.w700,

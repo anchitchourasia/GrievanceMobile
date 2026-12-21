@@ -83,7 +83,8 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       List<ManagedUser> users = _adminUsers;
 
       final currentUser = ref.read(authStateProvider).user;
-      final canUseAdminControls = widget.isAdminMode &&
+      final canUseAdminControls =
+          widget.isAdminMode &&
           currentUser != null &&
           (currentUser.role == UserRole.admin ||
               currentUser.role == UserRole.superAdmin);
@@ -108,8 +109,8 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       final validUserId = users.any((u) => u.id == grievance.assignedToUserId)
           ? grievance.assignedToUserId
           : (_assignUserId != null && users.any((u) => u.id == _assignUserId)
-              ? _assignUserId
-              : (users.isNotEmpty ? users.first.id : null));
+                ? _assignUserId
+                : (users.isNotEmpty ? users.first.id : null));
 
       if (!mounted) return;
       setState(() {
@@ -160,7 +161,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       _error = null;
     });
     try {
-      await ref.read(grievanceServiceProvider).uploadAttachment(
+      await ref
+          .read(grievanceServiceProvider)
+          .uploadAttachment(
             grievanceId: widget.grievanceId,
             filePath: file.path!,
             fileName: file.name,
@@ -176,7 +179,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
 
   Future<void> _downloadAttachment(GrievanceAttachment att) async {
     try {
-      final file = await ref.read(grievanceServiceProvider).downloadAttachment(
+      final file = await ref
+          .read(grievanceServiceProvider)
+          .downloadAttachment(
             grievanceId: widget.grievanceId,
             attachmentId: att.id,
             fileName: att.displayName,
@@ -246,7 +251,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       _error = null;
     });
     try {
-      await ref.read(adminServiceProvider).assignGrievance(
+      await ref
+          .read(adminServiceProvider)
+          .assignGrievance(
             grievanceId: widget.grievanceId,
             departmentId: _assignDepartmentId!,
             assignedToUserId: _assignUserId!,
@@ -259,12 +266,12 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
           builder: (_) => AssignmentConfirmationScreen(
             ticketLabel: g?.displayTicket ?? '#${widget.grievanceId}',
             grievanceTitle: g?.title ?? 'Grievance',
-            assignedToName: (g?.assignedToName != null &&
-                    g!.assignedToName!.isNotEmpty)
+            assignedToName:
+                (g?.assignedToName != null && g!.assignedToName!.isNotEmpty)
                 ? g.assignedToName!
                 : '${selectedUser.fullName} (${selectedUser.role})',
-            departmentName: (g?.departmentName != null &&
-                    g!.departmentName!.isNotEmpty)
+            departmentName:
+                (g?.departmentName != null && g!.departmentName!.isNotEmpty)
                 ? g.departmentName!
                 : selectedDept.name,
             isReassignment: wasAlreadyAssigned,
@@ -294,16 +301,18 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       final slaFormatted = _selectedSlaDueAt == null
           ? null
           : DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(_selectedSlaDueAt!);
-      await ref.read(adminServiceProvider).updateGrievanceStatus(
+      await ref
+          .read(adminServiceProvider)
+          .updateGrievanceStatus(
             grievanceId: widget.grievanceId,
             status: status,
             slaDueAt: slaFormatted,
           );
       await _loadData();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(successMessage)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(successMessage)));
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -328,8 +337,13 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
     );
     if (time == null || !mounted) return;
     setState(() {
-      _selectedSlaDueAt =
-          DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _selectedSlaDueAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
     });
   }
 
@@ -364,63 +378,65 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : g == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_error != null) AlertBanner(message: _error!),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () => context.go(
-                            widget.isAdminMode ? '/admin' : '/employee',
-                          ),
-                          child: Text(widget.isAdminMode
-                              ? 'Back to Admin Queue'
-                              : 'Back to My Grievances'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
-                    children: [
-                      Row(
-                        children: [
-                          TextButton.icon(
-                            onPressed: () => context.go(
-                              widget.isAdminMode ? '/admin' : '/employee',
-                            ),
-                            icon: const Icon(Icons.arrow_back, size: 18),
-                            label: Text(
-                              widget.isAdminMode
-                                  ? 'Back to Admin Queue'
-                                  : 'Back to My Grievances',
-                            ),
-                          ),
-                        ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_error != null) AlertBanner(message: _error!),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => context.go(
+                        widget.isAdminMode ? '/admin' : '/employee',
                       ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 8),
-                        AlertBanner(message: _error!),
-                      ],
-                      const SizedBox(height: 8),
-                      _buildMainTicketCard(g),
-                      if (widget.isAdminMode) ...[
-                        const SizedBox(height: 14),
-                        _buildAdminControlsCard(),
-                      ],
-                      const SizedBox(height: 14),
-                      _buildAttachmentsCard(g),
-                      const SizedBox(height: 14),
-                      _buildRepliesCard(g),
+                      child: Text(
+                        widget.isAdminMode
+                            ? 'Back to Admin Queue'
+                            : 'Back to My Grievances',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+                children: [
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => context.go(
+                          widget.isAdminMode ? '/admin' : '/employee',
+                        ),
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        label: Text(
+                          widget.isAdminMode
+                              ? 'Back to Admin Queue'
+                              : 'Back to My Grievances',
+                        ),
+                      ),
                     ],
                   ),
-                ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    AlertBanner(message: _error!),
+                  ],
+                  const SizedBox(height: 8),
+                  _buildMainTicketCard(g),
+                  if (widget.isAdminMode) ...[
+                    const SizedBox(height: 14),
+                    _buildAdminControlsCard(),
+                  ],
+                  const SizedBox(height: 14),
+                  _buildAttachmentsCard(g),
+                  const SizedBox(height: 14),
+                  _buildRepliesCard(g),
+                ],
+              ),
+            ),
     );
   }
 
@@ -499,14 +515,17 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
               _MetaItem(label: 'Department', value: g.departmentName ?? '—'),
               _MetaItem(
                 label: 'Assigned To',
-                value: (g.assignedToName != null && g.assignedToName!.isNotEmpty)
+                value:
+                    (g.assignedToName != null && g.assignedToName!.isNotEmpty)
                     ? g.assignedToName!
                     : 'Unassigned',
               ),
               _MetaItem(label: 'Language', value: g.language),
               _MetaItem(label: 'Submitted By', value: g.displaySubmitter),
               _MetaItem(
-                  label: 'Created At', value: formatDisplayDate(g.createdAt)),
+                label: 'Created At',
+                value: formatDisplayDate(g.createdAt),
+              ),
               _MetaItem(label: 'SLA Due', value: formatDisplayDate(g.slaDueAt)),
             ],
           ),
@@ -613,7 +632,8 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
                         key: ValueKey(
-                            'assign_dept_${_assignDepartmentId}_${_adminDepartments.length}'),
+                          'assign_dept_${_assignDepartmentId}_${_adminDepartments.length}',
+                        ),
                         initialValue: _assignDepartmentId,
                         isExpanded: true,
                         decoration: const InputDecoration(
@@ -621,8 +641,12 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                           prefixIcon: Icon(Icons.business_outlined, size: 18),
                         ),
                         items: _adminDepartments
-                            .map((d) => DropdownMenuItem(
-                                value: d.id, child: Text(d.name)))
+                            .map(
+                              (d) => DropdownMenuItem(
+                                value: d.id,
+                                child: Text(d.name),
+                              ),
+                            )
                             .toList(),
                         onChanged: (v) =>
                             setState(() => _assignDepartmentId = v),
@@ -630,7 +654,8 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                       const SizedBox(height: 10),
                       DropdownButtonFormField<int>(
                         key: ValueKey(
-                            'assign_user_${_assignUserId}_${_adminUsers.length}'),
+                          'assign_user_${_assignUserId}_${_adminUsers.length}',
+                        ),
                         initialValue: _assignUserId,
                         isExpanded: true,
                         decoration: const InputDecoration(
@@ -638,10 +663,12 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                           prefixIcon: Icon(Icons.person_outline, size: 18),
                         ),
                         items: _adminUsers
-                            .map((u) => DropdownMenuItem(
-                                  value: u.id,
-                                  child: Text('${u.fullName} (${u.role})'),
-                                ))
+                            .map(
+                              (u) => DropdownMenuItem(
+                                value: u.id,
+                                child: Text('${u.fullName} (${u.role})'),
+                              ),
+                            )
                             .toList(),
                         onChanged: (v) => setState(() => _assignUserId = v),
                       ),
@@ -657,11 +684,11 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                         label: Text(
                           _savingAdminAction
                               ? (_isTicketAssigned
-                                  ? 'Updating...'
-                                  : 'Assigning...')
+                                    ? 'Updating...'
+                                    : 'Assigning...')
                               : (_isTicketAssigned
-                                  ? 'Edit Assignment'
-                                  : 'Assign Ticket'),
+                                    ? 'Edit Assignment'
+                                    : 'Assign Ticket'),
                         ),
                       ),
                     ],
@@ -702,7 +729,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                         borderRadius: BorderRadius.circular(AppRadii.sm),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.bgSurface,
                             borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -732,8 +761,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                                     Text(
                                       _selectedSlaDueAt == null
                                           ? 'Tap to set SLA due date'
-                                          : DateFormat('dd MMM yyyy, HH:mm')
-                                              .format(_selectedSlaDueAt!),
+                                          : DateFormat(
+                                              'dd MMM yyyy, HH:mm',
+                                            ).format(_selectedSlaDueAt!),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
@@ -757,14 +787,14 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: (_savingAdminAction ||
+                              onPressed:
+                                  (_savingAdminAction ||
                                       _selectedSlaDueAt == null)
                                   ? null
                                   : () => _submitStatusOrSla(
-                                        status:
-                                            _grievance?.status ?? 'SUBMITTED',
-                                        successMessage: 'SLA due date updated',
-                                      ),
+                                      status: _grievance?.status ?? 'SUBMITTED',
+                                      successMessage: 'SLA due date updated',
+                                    ),
                               icon: const Icon(Icons.save_outlined, size: 16),
                               label: const Text('Save SLA'),
                             ),
@@ -776,11 +806,13 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                                     height: 44,
                                     decoration: BoxDecoration(
                                       color: AppColors.successSoft,
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadii.pill),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.pill,
+                                      ),
                                       border: Border.all(
-                                        color: AppColors.success
-                                            .withValues(alpha: 0.3),
+                                        color: AppColors.success.withValues(
+                                          alpha: 0.3,
+                                        ),
                                       ),
                                     ),
                                     child: const Row(
@@ -808,13 +840,14 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                                     onPressed: _savingAdminAction
                                         ? null
                                         : () => _submitStatusOrSla(
-                                              status: 'RESOLVED',
-                                              successMessage:
-                                                  'Grievance marked as resolved',
-                                            ),
+                                            status: 'RESOLVED',
+                                            successMessage:
+                                                'Grievance marked as resolved',
+                                          ),
                                     icon: const Icon(
-                                        Icons.check_circle_outline,
-                                        size: 16),
+                                      Icons.check_circle_outline,
+                                      size: 16,
+                                    ),
                                     label: const Text('Mark Resolved'),
                                   ),
                           ),
@@ -870,8 +903,10 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
             ...g.attachments.map(
               (att) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.bgSubtle,
                   borderRadius: BorderRadius.circular(AppRadii.sm),
@@ -879,8 +914,11 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.attach_file,
-                        size: 16, color: AppColors.primary),
+                    const Icon(
+                      Icons.attach_file,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -899,7 +937,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                             Text(
                               att.formattedSizeMb,
                               style: const TextStyle(
-                                  fontSize: 11, color: AppColors.textMuted),
+                                fontSize: 11,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                         ],
                       ),
@@ -970,10 +1010,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right,
-                color: AppColors.textMuted,
-              ),
+              const Icon(Icons.chevron_right, color: AppColors.textMuted),
             ],
           ),
           if (g.replies.isNotEmpty) ...[
@@ -997,8 +1034,11 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   Row(
                     children: [
                       if (g.replies.last.isInternalNote) ...[
-                        const Icon(Icons.lock_outline,
-                            size: 14, color: AppColors.warning),
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          color: AppColors.warning,
+                        ),
                         const SizedBox(width: 4),
                         const Text(
                           'INTERNAL NOTE · ',

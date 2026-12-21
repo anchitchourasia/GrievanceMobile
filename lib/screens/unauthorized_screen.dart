@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/app_providers.dart';
 
 class UnauthorizedScreen extends ConsumerWidget {
@@ -44,19 +45,19 @@ class UnauthorizedScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      '403 · Access Denied',
-                      style: TextStyle(
+                    Text(
+                      '403 · ${AppLocalizations.of(context).accessDenied}',
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'You do not have permission to view this screen.',
+                    Text(
+                      AppLocalizations.of(context).unauthorizedMessage,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AppColors.textSecondary,
                       ),
@@ -83,7 +84,7 @@ class UnauthorizedScreen extends ConsumerWidget {
                           await ref.read(authStateProvider.notifier).logout();
                           if (context.mounted) context.go('/login');
                         },
-                        child: const Text('Sign Out'),
+                        child: Text(AppLocalizations.of(context).signOut),
                       ),
                     ),
                   ],

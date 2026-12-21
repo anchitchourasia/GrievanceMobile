@@ -10,8 +10,9 @@ class SuperAdminService {
 
   Future<List<Company>> getCompanies() async {
     try {
-      final response =
-          await _client.dio.get<List<dynamic>>('/super-admin/companies');
+      final response = await _client.dio.get<List<dynamic>>(
+        '/super-admin/companies',
+      );
       return (response.data ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(Company.fromJson)

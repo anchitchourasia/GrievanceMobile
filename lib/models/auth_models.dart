@@ -54,15 +54,15 @@ class AuthUser {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'companyId': companyId,
-        'companyName': companyName,
-        'fullName': fullName,
-        'email': email,
-        'mobile': mobile,
-        'role': role.apiValue,
-        'department': department,
-      };
+    'id': id,
+    'companyId': companyId,
+    'companyName': companyName,
+    'fullName': fullName,
+    'email': email,
+    'mobile': mobile,
+    'role': role.apiValue,
+    'department': department,
+  };
 
   String toJsonString() => jsonEncode(toJson());
 

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
@@ -15,10 +16,42 @@ final sessionStorageProvider = Provider<SessionStorage>((ref) {
   return SecureSessionStorage();
 });
 
+class LocaleNotifier extends Notifier<Locale> {
+  @override
+  Locale build() {
+    Future.microtask(_loadSavedLocale);
+    return const Locale('en');
+  }
+
+  Future<void> _loadSavedLocale() async {
+    final saved = await ref.read(sessionStorageProvider).readLocale();
+    if (saved == 'hi' || saved == 'en') {
+      state = Locale(saved!);
+    }
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    final code = locale.languageCode == 'hi' ? 'hi' : 'en';
+    state = Locale(code);
+    await ref.read(sessionStorageProvider).saveLocale(code);
+  }
+
+  Future<void> toggleLocale() async {
+    await setLocale(
+      state.languageCode == 'hi' ? const Locale('en') : const Locale('hi'),
+    );
+  }
+}
+
+final localeProvider = NotifierProvider<LocaleNotifier, Locale>(
+  LocaleNotifier.new,
+);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(sessionStorageProvider);
   return ApiClient(
     sessionStorage: storage,
+    getLanguageCode: () => ref.read(localeProvider).languageCode,
     onUnauthorized: () {
       ref.read(authStateProvider.notifier).forceLogout();
     },

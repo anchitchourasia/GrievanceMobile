@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/auth_models.dart';
 import '../providers/app_providers.dart';
+import 'language_toggle_pill.dart';
 import 'status_badges.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -36,10 +38,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       await ref.read(authStateProvider.notifier).verifyCurrentSession();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Session verified'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).sessionVerified),
           behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
     } on ApiException catch (e) {
@@ -77,46 +79,13 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.obsidian, AppColors.deepSlate],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.obsidian.withValues(alpha: 0.18),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: Image.asset(
-                      'assets/gms_app_icon.png',
-                      width: 18,
-                      height: 18,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'GMS',
-                    style: TextStyle(
-                      color: AppColors.iceMist,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/gms_app_icon.png',
+                width: 30,
+                height: 30,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 10),
@@ -126,9 +95,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                 children: [
                   Text(
                     widget.title,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textPrimary,
                     ),
@@ -136,9 +106,10 @@ class _AppShellState extends ConsumerState<AppShell> {
                   if (user != null)
                     Text(
                       user.companyName,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 11.5,
                         color: AppColors.textMuted,
                         fontWeight: FontWeight.w500,
                       ),
@@ -150,9 +121,14 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
         actions: [
           if (widget.actions != null) ...widget.actions!,
+          const Padding(
+            padding: EdgeInsets.only(right: 2),
+            child: Center(child: LanguageTogglePill()),
+          ),
           if (user != null)
             IconButton(
-              tooltip: 'Notifications',
+              visualDensity: VisualDensity.compact,
+              tooltip: AppLocalizations.of(context).notificationsTooltip,
               onPressed: () => context.push('/notifications'),
               icon: Badge(
                 isLabelVisible: unreadCount > 0,
@@ -169,6 +145,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           if (user != null)
             PopupMenuButton<String>(
+              padding: EdgeInsets.zero,
               tooltip: 'Account & Session',
               icon: const Icon(Icons.account_circle_outlined),
               onSelected: (value) {
@@ -257,7 +234,12 @@ class _AppShellState extends ConsumerState<AppShell> {
               onVerifySession: _verifySession,
               onSignOut: _signOut,
             ),
-      body: widget.body,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: AppGradients.lightPageBackground,
+        ),
+        child: widget.body,
+      ),
       floatingActionButton: widget.floatingActionButton,
     );
   }

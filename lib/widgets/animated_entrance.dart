@@ -29,8 +29,10 @@ class _StaggeredFadeSlideState extends State<StaggeredFadeSlide>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
-    final curved =
-        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
     _opacity = curved;
     _slide = Tween<Offset>(
       begin: Offset(0, widget.offsetY / 100),
@@ -57,10 +59,7 @@ class _StaggeredFadeSlideState extends State<StaggeredFadeSlide>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _opacity,
-      child: SlideTransition(
-        position: _slide,
-        child: widget.child,
-      ),
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }
@@ -110,11 +109,7 @@ class _ScaleTapState extends State<ScaleTap> {
 
 /// Smoothly animates an integer value from 0 to [value].
 class AnimatedCounter extends StatelessWidget {
-  const AnimatedCounter({
-    super.key,
-    required this.value,
-    this.style,
-  });
+  const AnimatedCounter({super.key, required this.value, this.style});
 
   final int value;
   final TextStyle? style;
@@ -125,10 +120,7 @@ class AnimatedCounter extends StatelessWidget {
       tween: IntTween(begin: 0, end: value),
       duration: const Duration(milliseconds: 450),
       curve: Curves.easeOutCubic,
-      builder: (context, current, _) => Text(
-        current.toString(),
-        style: style,
-      ),
+      builder: (context, current, _) => Text(current.toString(), style: style),
     );
   }
 }

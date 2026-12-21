@@ -4,9 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/grievance_models.dart';
 import '../providers/app_providers.dart';
-import '../widgets/animated_entrance.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/grievance_card.dart';
 import '../widgets/status_badges.dart';
@@ -21,23 +21,14 @@ class EmployeeDashboardScreen extends ConsumerStatefulWidget {
 
 class _EmployeeDashboardScreenState
     extends ConsumerState<EmployeeDashboardScreen> {
-  final _searchController = TextEditingController();
-  String _selectedPriority = '';
-  String _kpiFilter = 'ALL'; // ALL, ACTIVE, URGENT, RESOLVED
+  List<Grievance> _grievances = const [];
   bool _loading = true;
   String? _error;
-  List<Grievance> _grievances = const [];
 
   @override
   void initState() {
     super.initState();
     _loadGrievances();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadGrievances() async {
@@ -46,9 +37,9 @@ class _EmployeeDashboardScreenState
       _error = null;
     });
     try {
-      final items = await ref.read(grievanceServiceProvider).getMyGrievances();
+      final list = await ref.read(grievanceServiceProvider).getMyGrievances();
       if (!mounted) return;
-      setState(() => _grievances = items);
+      setState(() => _grievances = list);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -57,39 +48,15 @@ class _EmployeeDashboardScreenState
     }
   }
 
-  List<Grievance> get _filteredGrievances {
-    final query = _searchController.text.trim().toLowerCase();
-    return _grievances.where((g) {
-      if (_kpiFilter == 'ACTIVE' &&
-          (g.status == 'RESOLVED' || g.status == 'CLOSED')) {
-        return false;
-      }
-      if (_kpiFilter == 'URGENT' &&
-          g.priority != 'URGENT' &&
-          g.priority != 'HIGH') {
-        return false;
-      }
-      if (_kpiFilter == 'RESOLVED' &&
-          g.status != 'RESOLVED' &&
-          g.status != 'CLOSED') {
-        return false;
-      }
-      if (_selectedPriority.isNotEmpty &&
-          g.priority.toUpperCase() != _selectedPriority) {
-        return false;
-      }
-      if (query.isEmpty) return true;
-      return g.title.toLowerCase().contains(query) ||
-          g.description.toLowerCase().contains(query) ||
-          (g.ticketNumber ?? '').toLowerCase().contains(query) ||
-          (g.categoryName ?? '').toLowerCase().contains(query) ||
-          (g.departmentName ?? '').toLowerCase().contains(query);
-    }).toList();
+  Future<void> _openGrievancesList(String filter) async {
+    await context.push('/employee/grievances?filter=$filter');
+    if (mounted) _loadGrievances();
   }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).user;
+    final l10n = AppLocalizations.of(context);
 
     final totalCount = _grievances.length;
     final activeCount = _grievances
@@ -102,44 +69,26 @@ class _EmployeeDashboardScreenState
         .where((g) => g.status == 'RESOLVED' || g.status == 'CLOSED')
         .length;
 
-    final filtered = _filteredGrievances;
-
     return AppShell(
-      title: 'Employee Portal',
+      title: l10n.appName,
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          visualDensity: VisualDensity.compact,
+          tooltip: l10n.refresh,
           onPressed: _loading ? null : _loadGrievances,
           icon: const Icon(Icons.refresh),
         ),
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.obsidian,
-        foregroundColor: AppColors.glacierCyan,
-        shape: const StadiumBorder(),
-        onPressed: () async {
-          await context.push('/employee/new');
-          if (mounted) _loadGrievances();
-        },
-        icon: const Icon(Icons.add),
-        label: const Text(
-          'New Grievance',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
       body: RefreshIndicator(
         onRefresh: _loadGrievances,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
+            // Hero Greeting Card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.obsidian, AppColors.deepSlate],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradient: AppGradients.darkHeroCard,
                 borderRadius: BorderRadius.circular(AppRadii.lg),
                 boxShadow: AppShadows.elevated,
               ),
@@ -150,7 +99,9 @@ class _EmployeeDashboardScreenState
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.glacierCyan.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(AppRadii.pill),
@@ -170,7 +121,7 @@ class _EmployeeDashboardScreenState
                       const Spacer(),
                       if (activeCount > 0)
                         Text(
-                          '$activeCount Open',
+                          '$activeCount ${l10n.openLabel}',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -179,11 +130,11 @@ class _EmployeeDashboardScreenState
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Text(
                     'Hello, ${user?.fullName ?? 'Employee'}',
                     style: const TextStyle(
-                      fontSize: 21,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -192,206 +143,176 @@ class _EmployeeDashboardScreenState
                   Text(
                     '${user?.department ?? 'General'} · Track or raise confidential workplace concerns',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       color: AppColors.iceMist.withValues(alpha: 0.85),
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   ElevatedButton.icon(
                     onPressed: () async {
                       await context.push('/employee/new');
                       if (mounted) _loadGrievances();
                     },
                     icon: const Icon(Icons.add_circle_outline, size: 18),
-                    label: const Text('Raise a Grievance'),
+                    label: Text(l10n.newGrievance),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.85,
+
+            const SizedBox(height: 20),
+
+            if (_error != null) ...[
+              AlertBanner(message: _error!),
+              const SizedBox(height: 14),
+            ],
+
+            // Section header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                KpiStatCard(
-                  label: 'Total',
-                  value: totalCount,
-                  accentColor: AppColors.obsidian,
-                  icon: Icons.assignment_outlined,
-                  isSelected: _kpiFilter == 'ALL',
-                  onTap: () => setState(() => _kpiFilter = 'ALL'),
+                const Text(
+                  'Overview',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                KpiStatCard(
-                  label: 'Active / Open',
-                  value: activeCount,
-                  accentColor: AppColors.warning,
-                  icon: Icons.pending_actions_outlined,
-                  isSelected: _kpiFilter == 'ACTIVE',
-                  onTap: () => setState(() => _kpiFilter =
-                      _kpiFilter == 'ACTIVE' ? 'ALL' : 'ACTIVE'),
-                ),
-                KpiStatCard(
-                  label: 'High / Urgent',
-                  value: highUrgentCount,
-                  accentColor: AppColors.danger,
-                  icon: Icons.priority_high,
-                  isSelected: _kpiFilter == 'URGENT',
-                  onTap: () => setState(() => _kpiFilter =
-                      _kpiFilter == 'URGENT' ? 'ALL' : 'URGENT'),
-                ),
-                KpiStatCard(
-                  label: 'Resolved',
-                  value: resolvedCount,
-                  accentColor: AppColors.success,
-                  icon: Icons.check_circle_outline,
-                  isSelected: _kpiFilter == 'RESOLVED',
-                  onTap: () => setState(() => _kpiFilter =
-                      _kpiFilter == 'RESOLVED' ? 'ALL' : 'RESOLVED'),
+                TextButton(
+                  onPressed: () => _openGrievancesList('ALL'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.myGrievances,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 16),
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search ticket, title, category...',
-                prefixIcon: const Icon(Icons.search, size: 19),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: AppColors.borderColor),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(color: AppColors.borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  borderSide: const BorderSide(
-                      color: AppColors.glacierCyan, width: 1.8),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final entry in const [
-                    ('', 'All Priorities'),
-                    ('LOW', 'Low'),
-                    ('MEDIUM', 'Medium'),
-                    ('HIGH', 'High'),
-                    ('URGENT', 'Urgent'),
-                  ]) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(entry.$2),
-                        selected: _selectedPriority == entry.$1,
-                        selectedColor: AppColors.glacierCyan,
-                        backgroundColor: AppColors.bgSurface,
-                        side: BorderSide(
-                          color: _selectedPriority == entry.$1
-                              ? AppColors.glacierCyan
-                              : AppColors.borderColor,
-                        ),
-                        shape: const StadiumBorder(),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: _selectedPriority == entry.$1
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: _selectedPriority == entry.$1
-                              ? AppColors.obsidian
-                              : AppColors.textSecondary,
-                        ),
-                        onSelected: (_) =>
-                            setState(() => _selectedPriority = entry.$1),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_error != null) ...[
-              AlertBanner(message: _error!),
-              const SizedBox(height: 12),
-            ],
+            const SizedBox(height: 8),
+
             if (_loading)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
+                padding: EdgeInsets.symmetric(vertical: 48),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (_grievances.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppColors.bgSubtle,
+            else ...[
+              // 2x2 KPI Grid — each card redirects to /employee/grievances with filter
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.75,
+                children: [
+                  KpiStatCard(
+                    label: l10n.totalLabel,
+                    value: totalCount,
+                    accentColor: AppColors.obsidian,
+                    icon: Icons.assignment_outlined,
+                    onTap: () => _openGrievancesList('ALL'),
+                  ),
+                  KpiStatCard(
+                    label: l10n.openLabel,
+                    value: activeCount,
+                    accentColor: AppColors.warning,
+                    icon: Icons.pending_actions_outlined,
+                    onTap: () => _openGrievancesList('ACTIVE'),
+                  ),
+                  KpiStatCard(
+                    label: 'High / Urgent',
+                    value: highUrgentCount,
+                    accentColor: AppColors.danger,
+                    icon: Icons.priority_high,
+                    onTap: () => _openGrievancesList('URGENT'),
+                  ),
+                  KpiStatCard(
+                    label: l10n.resolvedLabel,
+                    value: resolvedCount,
+                    accentColor: AppColors.successAccent,
+                    badgeBackground: AppColors.successSoft,
+                    icon: Icons.check_circle_outline,
+                    onTap: () => _openGrievancesList('RESOLVED'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Dedicated redirect card to the filtered grievances list page
+              Material(
+                color: AppColors.bgSurface,
+                borderRadius: BorderRadius.circular(AppRadii.md),
+                child: InkWell(
+                  onTap: () => _openGrievancesList('ALL'),
                   borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.borderColor),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(Icons.inbox_outlined,
-                        size: 36, color: AppColors.textMuted),
-                    const SizedBox(height: 10),
-                    const Text(
-                      "You haven't submitted any grievances yet.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(color: AppColors.borderColor),
+                      boxShadow: AppShadows.card,
                     ),
-                    const SizedBox(height: 14),
-                    ElevatedButton(
-                      onPressed: () async {
-                        await context.push('/employee/new');
-                        if (mounted) _loadGrievances();
-                      },
-                      child: const Text('Submit Your First Grievance'),
-                    ),
-                  ],
-                ),
-              )
-            else if (filtered.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.bgSubtle,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(color: AppColors.borderColor),
-                ),
-                child: const Text(
-                  'No grievances match your search or priority filter.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
-                ),
-              )
-            else
-              ...filtered.asMap().entries.map(
-                    (entry) => StaggeredFadeSlide(
-                      index: entry.key,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: GrievanceCard(
-                          grievance: entry.value,
-                          onTap: () async {
-                            await context
-                                .push('/employee/grievances/${entry.value.id}');
-                            if (mounted) _loadGrievances();
-                          },
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(AppRadii.sm),
+                          ),
+                          child: const Icon(
+                            Icons.list_alt_rounded,
+                            color: AppColors.obsidian,
+                            size: 22,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.myGrievances,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Search, filter by priority or status, and view updates',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textMuted,
+                        ),
+                      ],
                     ),
                   ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

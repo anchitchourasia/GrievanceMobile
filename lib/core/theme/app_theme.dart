@@ -3,44 +3,80 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // User-specified palette:
-  // #cbdce8 (iceMist), #9d9da1 (silverGray), #6d727f (steelGray),
-  // #4a5464 (slateCharcoal), #343a44 (deepSlate), #1c1f23 (obsidian), #75c2db (glacierCyan)
-  static const Color iceMist = Color(0xFFCBDCE8);
-  static const Color silverGray = Color(0xFF9D9DA1);
-  static const Color steelGray = Color(0xFF6D727F);
-  static const Color slateCharcoal = Color(0xFF4A5464);
-  static const Color deepSlate = Color(0xFF343A44);
-  static const Color obsidian = Color(0xFF1C1F23);
-  static const Color glacierCyan = Color(0xFF75C2DB);
+  // Glacier Blue Palette (from assets/COLOR/Glacier_blue.jpg):
+  // #0A1F44 (abyssNavy), #0D3E7C (oceanBlue), #1579E6 (cobaltBlue),
+  // #5BAFF9 (skyBlue), #B9DEFF (softIce), #EAF6FF (frostMist)
+  static const Color abyssNavy = Color(0xFF0A1F44);
+  static const Color oceanBlue = Color(0xFF0D3E7C);
+  static const Color cobaltBlue = Color(0xFF1579E6);
+  static const Color skyBlue = Color(0xFF5BAFF9);
+  static const Color softIce = Color(0xFFB9DEFF);
+  static const Color frostMist = Color(0xFFEAF6FF);
 
-  static const Color bgPage = Color(0xFFF3F7FA);
+  // Unified system aliases mapped to Glacier Blue for seamless dark & light UI
+  static const Color iceMist = frostMist;
+  static const Color silverGray = softIce;
+  static const Color steelGray = Color(0xFF5E8AB8);
+  static const Color slateCharcoal = Color(0xFF1257AD);
+  static const Color deepSlate = oceanBlue;
+  static const Color obsidian = abyssNavy;
+  static const Color glacierCyan = skyBlue;
+
+  static const Color bgPage = frostMist;
   static const Color bgSurface = Color(0xFFFFFFFF);
-  static const Color bgSubtle = Color(0xFFEAF1F6);
+  static const Color bgSubtle = Color(0xFFDCEEFF);
 
-  static const Color textPrimary = obsidian;
-  static const Color textSecondary = deepSlate;
-  static const Color textMuted = slateCharcoal;
+  static const Color textPrimary = abyssNavy;
+  static const Color textSecondary = oceanBlue;
+  static const Color textMuted = Color(0xFF3E638D);
 
-  static const Color borderColor = Color(0xFFD5E1EA);
-  static const Color borderFocus = glacierCyan;
+  static const Color borderColor = softIce;
+  static const Color borderFocus = cobaltBlue;
 
-  static const Color primary = glacierCyan;
-  static const Color primaryAccent = Color(0xFF56AECB);
-  static const Color primaryHover = deepSlate;
-  static const Color primarySoft = Color(0xFFE4F2F7);
+  static const Color primary = cobaltBlue;
+  static const Color primaryAccent = oceanBlue;
+  static const Color primaryHover = abyssNavy;
+  static const Color primarySoft = frostMist;
 
-  static const Color tealAccent = glacierCyan;
-  static const Color tealSoft = Color(0xFFE8F5F9);
+  static const Color tealAccent = skyBlue;
+  static const Color tealSoft = frostMist;
 
-  static const Color success = Color(0xFF15803D);
-  static const Color successSoft = Color(0xFFECFDF5);
+  // Cool emerald-teal semantic success harmonized with Glacier Blue
+  static const Color success = Color(0xFF0F766E);
+  static const Color successAccent = Color(0xFF14B8A6);
+  static const Color successBorder = Color(0xFF99F6E4);
+  static const Color successSoft = Color(0xFFF0FDFA);
 
   static const Color warning = Color(0xFFB45309);
   static const Color warningSoft = Color(0xFFFFFBEB);
 
   static const Color danger = Color(0xFFB91C1C);
   static const Color dangerSoft = Color(0xFFFEF2F2);
+}
+
+class AppGradients {
+  AppGradients._();
+
+  static const LinearGradient lightPageBackground = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    stops: [0.0, 0.45, 1.0],
+    colors: [Color(0xFFEAF6FF), Color(0xFFD4E9FF), Color(0xFFF4FAFF)],
+  );
+
+  static const LinearGradient darkHeroCard = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    stops: [0.0, 0.55, 1.0],
+    colors: [AppColors.abyssNavy, AppColors.oceanBlue, Color(0xFF1257AD)],
+  );
+
+  static const LinearGradient darkAuthBackground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: [0.0, 0.55, 1.0],
+    colors: [AppColors.abyssNavy, Color(0xFF0B2A59), Color(0xFF06132B)],
+  );
 }
 
 class AppRadii {
@@ -56,20 +92,20 @@ class AppShadows {
   AppShadows._();
 
   static List<BoxShadow> get card => [
-        BoxShadow(
-          color: AppColors.obsidian.withValues(alpha: 0.05),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
-        ),
-      ];
+    BoxShadow(
+      color: AppColors.obsidian.withValues(alpha: 0.05),
+      blurRadius: 14,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
   static List<BoxShadow> get elevated => [
-        BoxShadow(
-          color: AppColors.obsidian.withValues(alpha: 0.14),
-          blurRadius: 24,
-          offset: const Offset(0, 10),
-        ),
-      ];
+    BoxShadow(
+      color: AppColors.obsidian.withValues(alpha: 0.14),
+      blurRadius: 24,
+      offset: const Offset(0, 10),
+    ),
+  ];
 }
 
 class AppTheme {
@@ -161,8 +197,10 @@ class AppTheme {
         filled: true,
         fillColor: AppColors.bgSurface,
         isDense: false,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
         hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 15),
         labelStyle: const TextStyle(
           color: AppColors.textSecondary,
@@ -179,8 +217,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.sm),
-          borderSide:
-              const BorderSide(color: AppColors.glacierCyan, width: 1.8),
+          borderSide: const BorderSide(
+            color: AppColors.glacierCyan,
+            width: 1.8,
+          ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.sm),

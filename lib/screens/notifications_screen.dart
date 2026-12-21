@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/network/api_client.dart';
 import '../core/theme/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/auth_models.dart';
 import '../models/notification_models.dart';
 import '../providers/app_providers.dart';
@@ -58,8 +59,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       _error = null;
     });
     try {
-      final updated =
-          await ref.read(notificationServiceProvider).markAllAsRead();
+      final updated = await ref
+          .read(notificationServiceProvider)
+          .markAllAsRead();
       if (!mounted) return;
       ref.read(unreadNotificationCountProvider.notifier).setCount(0);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -110,7 +112,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         return (
           AppColors.warning,
           AppColors.warningSoft,
-          Icons.warning_amber_rounded
+          Icons.warning_amber_rounded,
         );
       case NotificationType.newReply:
         return (AppColors.primary, AppColors.primarySoft, Icons.chat_outlined);
@@ -118,19 +120,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         return (
           AppColors.primary,
           AppColors.primarySoft,
-          Icons.assignment_ind_outlined
+          Icons.assignment_ind_outlined,
         );
       case NotificationType.statusUpdated:
         return (
           AppColors.success,
           AppColors.successSoft,
-          Icons.sync_alt_outlined
+          Icons.sync_alt_outlined,
         );
       case NotificationType.grievanceSubmitted:
         return (
           AppColors.textSecondary,
           AppColors.bgSubtle,
-          Icons.assignment_outlined
+          Icons.assignment_outlined,
         );
     }
   }
@@ -139,11 +141,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final unreadLocal = _notifications.where((n) => !n.isRead).length;
 
+    final l10n = AppLocalizations.of(context);
     return AppShell(
-      title: 'Notifications',
+      title: l10n.notificationsTitle,
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: l10n.refresh,
           onPressed: _loading ? null : _loadNotifications,
           icon: const Icon(Icons.refresh),
         ),
@@ -247,115 +250,116 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Material(
-                    color: isUnread
-                        ? AppColors.primarySoft.withValues(alpha: 0.38)
-                        : AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    child: InkWell(
-                      onTap: () => _onTapNotification(item),
+                      color: isUnread
+                          ? AppColors.primarySoft.withValues(alpha: 0.38)
+                          : AppColors.bgSurface,
                       borderRadius: BorderRadius.circular(AppRadii.md),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(AppRadii.md),
-                          border: Border.all(
-                            color: isUnread
-                                ? AppColors.primary.withValues(alpha: 0.35)
-                                : AppColors.borderColor,
+                      child: InkWell(
+                        onTap: () => _onTapNotification(item),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            border: Border.all(
+                              color: isUnread
+                                  ? AppColors.primary.withValues(alpha: 0.35)
+                                  : AppColors.borderColor,
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: bg,
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadii.sm),
-                                  ),
-                                  child: Icon(icon, size: 16, color: fg),
-                                ),
-                                const SizedBox(width: 8),
-                                StatusPill(
-                                  label: item.type.label,
-                                  foreground: fg,
-                                  background: bg,
-                                ),
-                                const Spacer(),
-                                Text(
-                                  formatDisplayDate(item.createdAt),
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textMuted,
-                                  ),
-                                ),
-                                if (isUnread) ...[
-                                  const SizedBox(width: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
                                   Container(
-                                    width: 9,
-                                    height: 9,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.glacierCyan,
-                                      shape: BoxShape.circle,
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: bg,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadii.sm,
+                                      ),
+                                    ),
+                                    child: Icon(icon, size: 16, color: fg),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  StatusPill(
+                                    label: item.type.label,
+                                    foreground: fg,
+                                    background: bg,
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    formatDisplayDate(item.createdAt),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textMuted,
                                     ),
                                   ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.title,
-                                        style: TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: isUnread
-                                              ? FontWeight.w700
-                                              : FontWeight.w600,
-                                          color: AppColors.textPrimary,
-                                        ),
+                                  if (isUnread) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.glacierCyan,
+                                        shape: BoxShape.circle,
                                       ),
-                                      if (item.message.isNotEmpty) ...[
-                                        const SizedBox(height: 5),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
                                         Text(
-                                          item.message,
-                                          style: const TextStyle(
-                                            fontSize: 14.5,
-                                            color: AppColors.textSecondary,
-                                            height: 1.45,
+                                          item.title,
+                                          style: TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: isUnread
+                                                ? FontWeight.w700
+                                                : FontWeight.w600,
+                                            color: AppColors.textPrimary,
                                           ),
                                         ),
+                                        if (item.message.isNotEmpty) ...[
+                                          const SizedBox(height: 5),
+                                          Text(
+                                            item.message,
+                                            style: const TextStyle(
+                                              fontSize: 14.5,
+                                              color: AppColors.textSecondary,
+                                              height: 1.45,
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                ),
-                                if (item.grievanceId != null) ...[
-                                  const SizedBox(width: 8),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    size: 20,
-                                    color: AppColors.textMuted,
-                                  ),
+                                  if (item.grievanceId != null) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.chevron_right,
+                                      size: 20,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ],
                                 ],
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
                 );
               }),
           ],

@@ -10,8 +10,9 @@ class AdminService {
 
   Future<AdminDashboardStats> getDashboardStats() async {
     try {
-      final response =
-          await _client.dio.get<Map<String, dynamic>>('/admin/dashboard');
+      final response = await _client.dio.get<Map<String, dynamic>>(
+        '/admin/dashboard',
+      );
       return AdminDashboardStats.fromJson(response.data ?? const {});
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
@@ -83,8 +84,9 @@ class AdminService {
 
   Future<List<Department>> getDepartments() async {
     try {
-      final response =
-          await _client.dio.get<List<dynamic>>('/admin/departments');
+      final response = await _client.dio.get<List<dynamic>>(
+        '/admin/departments',
+      );
       return (response.data ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(Department.fromJson)
@@ -118,8 +120,9 @@ class AdminService {
 
   Future<List<Category>> getCategories() async {
     try {
-      final response =
-          await _client.dio.get<List<dynamic>>('/admin/categories');
+      final response = await _client.dio.get<List<dynamic>>(
+        '/admin/categories',
+      );
       return (response.data ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(Category.fromJson)
@@ -136,10 +139,7 @@ class AdminService {
     try {
       await _client.dio.post<dynamic>(
         '/admin/categories',
-        data: {
-          'name': name.trim(),
-          'defaultSlaHours': defaultSlaHours,
-        },
+        data: {'name': name.trim(), 'defaultSlaHours': defaultSlaHours},
       );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);

@@ -3,9 +3,11 @@ import 'package:flutter/physics.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/otp_dark_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../widgets/gms_brand_mark.dart';
 import '../widgets/intro_curved_panel.dart';
 import '../widgets/intro_silk.dart';
+import '../widgets/language_toggle_pill.dart';
 
 /// Animated intro / landing screen inspired by `E:\GS\login_app`, tailored to
 /// the GMS Mobile dark-theme OTP login flow.
@@ -138,6 +140,7 @@ class _IntroScreenState extends State<IntroScreen>
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
+    final l10n = AppLocalizations.of(context);
     final silkDrapeHeight = (size.height * 0.62).clamp(320.0, 560.0);
     final panelHeight = (size.height * 0.48).clamp(340.0, 440.0);
 
@@ -212,6 +215,13 @@ class _IntroScreenState extends State<IntroScreen>
                 ),
               ),
 
+              // Layer 2b: Language toggle in top-right corner
+              Positioned(
+                top: padding.top + 12,
+                right: OtpDarkSpacing.horizontalPadding,
+                child: const LanguageTogglePill(darkSurface: true),
+              ),
+
               // Layer 3: Hero heading & subtitle over the silk canvas
               Positioned(
                 left: OtpDarkSpacing.horizontalPadding,
@@ -246,9 +256,9 @@ class _IntroScreenState extends State<IntroScreen>
                               ),
                             ),
                           ),
-                          child: const Text(
-                            'WORKPLACE GRIEVANCE PORTAL',
-                            style: TextStyle(
+                          child: Text(
+                            l10n.introBadge,
+                            style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.0,
@@ -257,9 +267,9 @@ class _IntroScreenState extends State<IntroScreen>
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
-                          'Your voice,\nheard safely.',
-                          style: TextStyle(
+                        Text(
+                          l10n.introHeadline,
+                          style: const TextStyle(
                             fontSize: 38,
                             height: 1.06,
                             fontWeight: FontWeight.w300,
@@ -268,9 +278,9 @@ class _IntroScreenState extends State<IntroScreen>
                           ),
                         ),
                         const SizedBox(height: 10),
-                        const Text(
-                          'Confidential reporting and transparent resolution tracking in one place.',
-                          style: TextStyle(
+                        Text(
+                          l10n.introSubtitle,
+                          style: const TextStyle(
                             fontSize: 14.5,
                             height: 1.4,
                             fontWeight: FontWeight.w400,
@@ -325,25 +335,22 @@ class _IntroScreenState extends State<IntroScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const _FeatureItem(
+                              _FeatureItem(
                                 icon: Icons.visibility_off_outlined,
-                                title: 'Anonymous or named',
-                                subtitle:
-                                    'Choose full privacy whenever you need to raise a concern.',
+                                title: l10n.introFeature1Title,
+                                subtitle: l10n.introFeature1Subtitle,
                               ),
                               const SizedBox(height: 16),
-                              const _FeatureItem(
+                              _FeatureItem(
                                 icon: Icons.mic_none_rounded,
-                                title: 'Voice & file evidence',
-                                subtitle:
-                                    'Dictate in English or Hindi and attach documents up to 10 MB.',
+                                title: l10n.introFeature2Title,
+                                subtitle: l10n.introFeature2Subtitle,
                               ),
                               const SizedBox(height: 16),
-                              const _FeatureItem(
+                              _FeatureItem(
                                 icon: Icons.bolt_outlined,
-                                title: 'Live SLA tracking',
-                                subtitle:
-                                    'Follow status updates, replies, and notifications in real time.',
+                                title: l10n.introFeature3Title,
+                                subtitle: l10n.introFeature3Subtitle,
                               ),
                               const Spacer(),
                               SizedBox(
@@ -372,18 +379,18 @@ class _IntroScreenState extends State<IntroScreen>
                                       const StadiumBorder(),
                                     ),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
-                                        'Get Started',
-                                        style: TextStyle(
+                                        l10n.getStarted,
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      SizedBox(width: 8),
-                                      Icon(
+                                      const SizedBox(width: 8),
+                                      const Icon(
                                         Icons.arrow_forward_rounded,
                                         size: 19,
                                       ),

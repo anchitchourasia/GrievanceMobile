@@ -8,6 +8,7 @@ import '../../providers/app_providers.dart';
 import '../../screens/admin_dashboard_screen.dart';
 import '../../screens/admin_manage_screen.dart';
 import '../../screens/employee_dashboard_screen.dart';
+import '../../screens/employee_grievances_screen.dart';
 import '../../screens/grievance_detail_screen.dart';
 import '../../screens/intro_screen.dart';
 import '../../screens/login_screen.dart';
@@ -91,6 +92,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/employee',
         builder: (context, state) => const EmployeeDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/employee/grievances',
+        builder: (context, state) {
+          final filter = state.uri.queryParameters['filter'] ?? 'ALL';
+          return EmployeeGrievancesScreen(initialFilter: filter);
+        },
       ),
       GoRoute(
         path: '/employee/new',

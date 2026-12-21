@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/otp_dark_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/auth_models.dart';
 import '../providers/app_providers.dart';
 
@@ -93,10 +94,10 @@ class VerifiedScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 28),
-                    const Text(
-                      "You're verified",
+                    Text(
+                      AppLocalizations.of(context).verifiedTitle,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.w700,
                         color: OtpDarkColors.textPrimary,
@@ -105,7 +106,9 @@ class VerifiedScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      '$phoneNumber is now confirmed.',
+                      AppLocalizations.of(
+                        context,
+                      ).verifiedSubtitle(phoneNumber),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 14,
@@ -136,7 +139,9 @@ class VerifiedScreen extends ConsumerWidget {
                           shape: WidgetStateProperty.all(const StadiumBorder()),
                         ),
                         child: Text(
-                          isRealSession ? 'Continue to Portal' : 'Start over',
+                          isRealSession
+                              ? 'Continue to Portal'
+                              : AppLocalizations.of(context).startOver,
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
