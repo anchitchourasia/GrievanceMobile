@@ -1,0 +1,17 @@
+class AppConfig {
+  AppConfig._();
+
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://192.168.8.28:8040',
+  );
+
+  static const String apiPrefix = '/api/v1';
+  static String get baseApiUrl => '$apiBaseUrl$apiPrefix';
+
+  static const String tokenStorageKey = 'gms_auth_token';
+  static const String expiresAtStorageKey = 'gms_auth_expires_at';
+  static const String userStorageKey = 'gms_auth_user';
+
+  static const int maxAttachmentBytes = 10 * 1024 * 1024; // 10 MB
+}
