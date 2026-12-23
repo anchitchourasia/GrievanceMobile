@@ -162,6 +162,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   }
 
   Future<void> _uploadAttachment() async {
+    if (!widget.isAdminMode || _isTicketClosed) return;
     final file = await FilePicker.pickFile();
     if (file == null) return;
     final fileSize = await file.length() ?? 0;
@@ -214,6 +215,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   }
 
   Future<void> _openDiscussionSheet(Grievance g) async {
+    if (!widget.isAdminMode) return;
     await _tts.stop();
     if (!mounted) return;
     await showModalBottomSheet<void>(
@@ -448,20 +450,27 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
           icon: const Icon(Icons.refresh),
         ),
       ],
-      floatingActionButton: g == null
+      floatingActionButton: (g == null || !widget.isAdminMode)
           ? null
-          : FloatingActionButton.extended(
-              backgroundColor: AppColors.obsidian,
-              foregroundColor: AppColors.glacierCyan,
-              shape: const StadiumBorder(),
-              onPressed: () => _openDiscussionSheet(g),
-              icon: const Icon(Icons.forum_outlined),
-              label: Text(
-                g.replies.isEmpty
-                    ? 'Discussion'
-                    : 'Discussion (${g.replies.length})',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+          : Builder(
+              builder: (_) {
+                final internalCount = g.replies
+                    .where((r) => r.isInternalNote)
+                    .length;
+                return FloatingActionButton.extended(
+                  backgroundColor: AppColors.obsidian,
+                  foregroundColor: AppColors.glacierCyan,
+                  shape: const StadiumBorder(),
+                  onPressed: () => _openDiscussionSheet(g),
+                  icon: const Icon(Icons.lock_outline_rounded),
+                  label: Text(
+                    internalCount == 0
+                        ? 'Internal Chat'
+                        : 'Internal Chat ($internalCount)',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                );
+              },
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -522,8 +531,10 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   ],
                   const SizedBox(height: 14),
                   _buildAttachmentsCard(g),
-                  const SizedBox(height: 14),
-                  _buildRepliesCard(g),
+                  if (widget.isAdminMode) ...[
+                    const SizedBox(height: 14),
+                    _buildRepliesCard(g),
+                  ],
                 ],
               ),
             ),
@@ -1191,6 +1202,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   }
 
   Widget _buildAttachmentsCard(Grievance g) {
+    final canUpload = widget.isAdminMode && !_isTicketClosed;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1212,18 +1224,23 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: _uploadingFile ? null : _uploadAttachment,
-                icon: const Icon(Icons.upload_file, size: 16),
-                label: Text(_uploadingFile ? 'Uploading...' : '+ Upload File'),
-              ),
+              if (canUpload)
+                OutlinedButton.icon(
+                  onPressed: _uploadingFile ? null : _uploadAttachment,
+                  icon: const Icon(Icons.upload_file, size: 16),
+                  label: Text(
+                    _uploadingFile ? 'Uploading...' : '+ Upload File',
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
           if (g.attachments.isEmpty)
-            const Text(
-              'No attachments uploaded yet (max 10 MB per file).',
-              style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+            Text(
+              canUpload
+                  ? 'No attachments uploaded yet (max 10 MB per file).'
+                  : 'No attachments were submitted with this grievance.',
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             )
           else
             ...g.attachments.map(
@@ -1285,6 +1302,10 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   }
 
   Widget _buildRepliesCard(Grievance g) {
+    final internalReplies = g.replies.where((r) => r.isInternalNote).toList();
+    final lastInternal = internalReplies.isNotEmpty
+        ? internalReplies.last
+        : null;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1301,13 +1322,13 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.iceMist.withValues(alpha: 0.65),
+                  color: AppColors.warningSoft,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.forum_outlined,
+                  Icons.lock_outline_rounded,
                   size: 20,
-                  color: AppColors.obsidian,
+                  color: AppColors.warning,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1316,7 +1337,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Group Discussion',
+                      'Internal Chat',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -1325,9 +1346,9 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      g.replies.isEmpty
-                          ? 'No messages yet'
-                          : '${g.replies.length} message${g.replies.length == 1 ? '' : 's'} · Tap to open chat',
+                      internalReplies.isEmpty
+                          ? 'Admin & assigned handler only'
+                          : '${internalReplies.length} internal message${internalReplies.length == 1 ? '' : 's'} · Hidden from requester',
                       style: const TextStyle(
                         fontSize: 13.5,
                         color: AppColors.textSecondary,
@@ -1339,19 +1360,15 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
               const Icon(Icons.chevron_right, color: AppColors.textMuted),
             ],
           ),
-          if (g.replies.isNotEmpty) ...[
+          if (lastInternal != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: g.replies.last.isInternalNote
-                    ? AppColors.warningSoft
-                    : AppColors.bgPage,
+                color: AppColors.warningSoft,
                 borderRadius: BorderRadius.circular(AppRadii.sm),
                 border: Border.all(
-                  color: g.replies.last.isInternalNote
-                      ? AppColors.warning.withValues(alpha: 0.4)
-                      : AppColors.borderColor,
+                  color: AppColors.warning.withValues(alpha: 0.4),
                 ),
               ),
               child: Column(
@@ -1359,30 +1376,23 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      if (g.replies.last.isInternalNote) ...[
-                        const Icon(
-                          Icons.lock_outline,
-                          size: 14,
+                      const Icon(
+                        Icons.lock_outline,
+                        size: 14,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: 4),
+                      const Text(
+                        'INTERNAL · ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.warning,
                         ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'INTERNAL NOTE · ',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.warning,
-                          ),
-                        ),
-                      ],
+                      ),
                       Expanded(
                         child: Text(
-                          (g.isAnonymous &&
-                                  (g.replies.last.createdByRole == 'EMPLOYEE' ||
-                                      g.replies.last.createdByName ==
-                                          g.createdByName))
-                              ? 'Complainant (Anonymous)'
-                              : (g.replies.last.createdByName ?? 'Participant'),
+                          lastInternal.createdByName ?? 'Participant',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1393,7 +1403,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                         ),
                       ),
                       Text(
-                        formatDisplayDate(g.replies.last.createdAt),
+                        formatDisplayDate(lastInternal.createdAt),
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textMuted,
@@ -1403,7 +1413,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    g.replies.last.message,
+                    lastInternal.message,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1419,11 +1429,11 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
           const SizedBox(height: 12),
           ElevatedButton.icon(
             onPressed: () => _openDiscussionSheet(g),
-            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            icon: const Icon(Icons.lock_outline_rounded, size: 18),
             label: Text(
-              g.replies.isEmpty
-                  ? 'Start Discussion'
-                  : 'Open Discussion (${g.replies.length})',
+              internalReplies.isEmpty
+                  ? 'Start Internal Chat'
+                  : 'Open Internal Chat (${internalReplies.length})',
             ),
           ),
         ],

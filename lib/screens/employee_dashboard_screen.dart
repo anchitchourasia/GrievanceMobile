@@ -63,7 +63,18 @@ class _EmployeeDashboardScreenState
     final totalCount = _grievances.length;
     final activeList = _grievances
         .where((g) => g.status != 'RESOLVED' && g.status != 'CLOSED')
-        .toList();
+        .toList()
+      ..sort((a, b) {
+        if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
+        final pa = _priorityRank(a.priority);
+        final pb = _priorityRank(b.priority);
+        if (pa != pb) return pb.compareTo(pa);
+        final da = a.createdAt ?? '';
+        final db = b.createdAt ?? '';
+        final cmp = db.compareTo(da);
+        if (cmp != 0) return cmp;
+        return b.id.compareTo(a.id);
+      });
     final activeCount = activeList.length;
     final highUrgentCount = _grievances
         .where((g) => g.priority == 'URGENT' || g.priority == 'HIGH')
@@ -71,7 +82,6 @@ class _EmployeeDashboardScreenState
     final resolvedCount = _grievances
         .where((g) => g.status == 'RESOLVED' || g.status == 'CLOSED')
         .length;
-    final spotlight = activeList.isNotEmpty ? activeList.first : null;
 
     return AppShell(
       title: l10n.appName,
@@ -158,17 +168,18 @@ class _EmployeeDashboardScreenState
                 child: Center(child: CircularProgressIndicator()),
               )
             else ...[
-              // Live Order-Style Tracking Spotlight for the latest active complaint
-              if (spotlight != null) ...[
-                _LiveTrackingSpotlight(
-                  grievance: spotlight,
+              // Smart Multi-Ticket Live Order-Style Tracking Carousel
+              if (activeList.isNotEmpty) ...[
+                _LiveTrackingCarousel(
+                  grievances: activeList,
                   isHindi: isHindi,
-                  onTap: () async {
-                    await context.push('/employee/grievances/${spotlight.id}');
+                  onTapGrievance: (g) async {
+                    await context.push('/employee/grievances/${g.id}');
                     if (mounted) _loadGrievances();
                   },
+                  onSeeAllActive: () => _openGrievancesList('ACTIVE'),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
               ],
 
               // Section header
@@ -250,21 +261,285 @@ class _EmployeeDashboardScreenState
   }
 }
 
-class _LiveTrackingSpotlight extends StatelessWidget {
-  const _LiveTrackingSpotlight({
+int _priorityRank(String priority) {
+  switch (priority.toUpperCase()) {
+    case 'URGENT':
+      return 4;
+    case 'HIGH':
+      return 3;
+    case 'MEDIUM':
+      return 2;
+    case 'LOW':
+    default:
+      return 1;
+  }
+}
+
+class _LiveTrackingCarousel extends StatefulWidget {
+  const _LiveTrackingCarousel({
+    required this.grievances,
+    required this.isHindi,
+    required this.onTapGrievance,
+    required this.onSeeAllActive,
+  });
+
+  final List<Grievance> grievances;
+  final bool isHindi;
+  final ValueChanged<Grievance> onTapGrievance;
+  final VoidCallback onSeeAllActive;
+
+  @override
+  State<_LiveTrackingCarousel> createState() => _LiveTrackingCarouselState();
+}
+
+class _LiveTrackingCarouselState extends State<_LiveTrackingCarousel> {
+  late final PageController _pageController;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(viewportFraction: 1.0);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveTrackingCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_currentIndex >= widget.grievances.length) {
+      _currentIndex = 0;
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToPage(int index) {
+    if (index < 0 || index >= widget.grievances.length) return;
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.grievances;
+    final hasMultiple = items.length > 1;
+    final isHindi = widget.isHindi;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Section Header
+        Row(
+          children: [
+            const Icon(
+              Icons.track_changes_rounded,
+              size: 20,
+              color: AppColors.cobaltBlue,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              isHindi ? 'लाइव ट्रैकिंग' : 'Live Tracking',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.cobaltBlue.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '${items.length}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.cobaltBlue,
+                ),
+              ),
+            ),
+            const Spacer(),
+            if (hasMultiple)
+              TextButton(
+                onPressed: widget.onSeeAllActive,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  isHindi ? 'सभी (${items.length})' : 'View All',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+
+        // Single card or swipeable multi-card carousel
+        if (!hasMultiple)
+          _TrackingCard(
+            grievance: items.first,
+            isHindi: isHindi,
+            onTap: () => widget.onTapGrievance(items.first),
+          )
+        else ...[
+          SizedBox(
+            height: 146,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: items.length,
+              onPageChanged: (idx) => setState(() => _currentIndex = idx),
+              itemBuilder: (context, idx) {
+                final g = items[idx];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1),
+                  child: _TrackingCard(
+                    grievance: g,
+                    isHindi: isHindi,
+                    indexLabel: '${idx + 1}/${items.length}',
+                    onTap: () => widget.onTapGrievance(g),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Compact Prev / Color-Coded Dots / Next bar
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _NavArrowButton(
+                icon: Icons.chevron_left_rounded,
+                enabled: _currentIndex > 0,
+                onTap: () => _goToPage(_currentIndex - 1),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        GestureDetector(
+                          onTap: () => _goToPage(i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == _currentIndex ? 20 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              color: i == _currentIndex
+                                  ? (items[i].isOverdue
+                                        ? AppColors.stageOverdue
+                                        : GrievanceStage.fromStatus(
+                                            items[i].status,
+                                          ).dotColor)
+                                  : (items[i].isOverdue
+                                        ? AppColors.stageOverdue.withValues(
+                                            alpha: 0.35,
+                                          )
+                                        : AppColors.borderColor),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _NavArrowButton(
+                icon: Icons.chevron_right_rounded,
+                enabled: _currentIndex < items.length - 1,
+                onTap: () => _goToPage(_currentIndex + 1),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _NavArrowButton extends StatelessWidget {
+  const _NavArrowButton({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: enabled ? AppColors.bgSurface : AppColors.bgSubtle,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: enabled
+                ? AppColors.cobaltBlue.withValues(alpha: 0.4)
+                : AppColors.borderColor,
+          ),
+        ),
+        child: Icon(
+          icon,
+          size: 18,
+          color: enabled ? AppColors.cobaltBlue : AppColors.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+class _TrackingCard extends StatelessWidget {
+  const _TrackingCard({
     required this.grievance,
     required this.isHindi,
     required this.onTap,
+    this.indexLabel,
   });
 
   final Grievance grievance;
   final bool isHindi;
   final VoidCallback onTap;
+  final String? indexLabel;
 
   @override
   Widget build(BuildContext context) {
     final stage = GrievanceStage.fromStatus(grievance.status);
     final accent = grievance.isOverdue ? AppColors.stageOverdue : stage.color;
+    final softBg = grievance.isOverdue
+        ? AppColors.stageOverdueSoft
+        : stage.softColor;
 
     return Material(
       color: AppColors.bgSurface,
@@ -273,69 +548,104 @@ class _LiveTrackingSpotlight extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadii.md),
         child: Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadii.md),
             border: Border.all(
-              color: accent.withValues(alpha: 0.4),
+              color: accent.withValues(alpha: 0.45),
               width: 1.5,
             ),
             boxShadow: AppShadows.card,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                      horizontal: 8,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: grievance.isOverdue
-                          ? AppColors.stageOverdueSoft
-                          : stage.softColor,
+                      color: softBg,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
-                      isHindi ? 'लाइव ट्रैकिंग' : 'LIVE TRACKING',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: accent,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          grievance.isOverdue
+                              ? Icons.priority_high_rounded
+                              : stage.icon,
+                          size: 12.5,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          grievance.isOverdue
+                              ? (isHindi ? 'विलंबित' : 'DELAYED')
+                              : stage.localizedLabel(isHindi).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                            color: accent,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       grievance.displayTicket,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textMuted,
                       ),
                     ),
                   ),
-                  Icon(Icons.chevron_right_rounded, color: accent),
+                  if (indexLabel != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.bgSubtle,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        indexLabel!,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                  ],
+                  Icon(Icons.chevron_right_rounded, color: accent, size: 20),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 grievance.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 17.5,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               GrievanceProgressTracker.compact(
                 status: grievance.status,
                 isOverdue: grievance.isOverdue,

@@ -17,12 +17,21 @@ import '../../screens/submit_grievance_screen.dart';
 import '../../screens/super_admin_screen.dart';
 import '../../screens/unauthorized_screen.dart';
 
-final appRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+class _AuthRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
 
-  return GoRouter(
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _AuthRefreshNotifier();
+  ref.listen<AuthState>(authStateProvider, (_, _) {
+    refreshNotifier.refresh();
+  });
+
+  final router = GoRouter(
     initialLocation: '/intro',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final authState = ref.read(authStateProvider);
       if (!authState.isInitialized) return null;
 
       final location = state.matchedLocation;
@@ -98,7 +107,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/employee',
-        builder: (context, state) => const EmployeeDashboardScreen(),
+        pageBuilder: (context, state) => _smoothHomeTransition(
+          key: state.pageKey,
+          child: const EmployeeDashboardScreen(),
+        ),
       ),
       GoRoute(
         path: '/employee/grievances',
@@ -120,7 +132,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/admin',
-        builder: (context, state) => const AdminDashboardScreen(),
+        pageBuilder: (context, state) => _smoothHomeTransition(
+          key: state.pageKey,
+          child: const AdminDashboardScreen(),
+        ),
       ),
       GoRoute(
         path: '/admin/manage',
@@ -147,4 +162,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+
+  return router;
 });
+
+CustomTransitionPage<void> _smoothHomeTransition({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: key,
+    transitionDuration: const Duration(milliseconds: 380),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}

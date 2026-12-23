@@ -144,7 +144,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final path = isAdmin
         ? '/admin/grievances/${item.grievanceId}'
         : '/employee/grievances/${item.grievanceId}';
-    context.go(path);
+    await context.push(path);
+    if (mounted) _loadNotifications();
   }
 
   (Color fg, Color bg, IconData icon) _styleForType(NotificationType type) {

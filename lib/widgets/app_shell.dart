@@ -68,8 +68,19 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).user;
     final unreadCount = ref.watch(unreadNotificationCountProvider);
+    final router = GoRouter.of(context);
+    final location = GoRouterState.of(context).matchedLocation;
+    final isHomeRoute = user != null && location == user.role.homeRoute;
+    final canPopNormally = router.canPop() || isHomeRoute || user == null;
 
-    return Scaffold(
+    return PopScope(
+      canPop: canPopNormally,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && user != null && !isHomeRoute) {
+          context.go(user.role.homeRoute);
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppColors.bgPage,
       appBar: AppBar(
         titleSpacing: 12,
@@ -244,6 +255,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       bottomNavigationBar: user?.role == UserRole.employee
           ? _EmployeeBottomNav(unreadCount: unreadCount)
           : null,
+      ),
     );
   }
 }
@@ -280,6 +292,7 @@ class _EmployeeBottomNav extends StatelessWidget {
         selectedIndex: selectedIndex,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (idx) {
+          if (idx == selectedIndex) return;
           switch (idx) {
             case 0:
               context.go('/employee');
@@ -442,7 +455,7 @@ class _AppDrawer extends StatelessWidget {
                       title: const Text('Submit Grievance'),
                       onTap: () {
                         Navigator.pop(context);
-                        context.go('/employee/new');
+                        context.push('/employee/new');
                       },
                     ),
                   ],
@@ -461,7 +474,7 @@ class _AppDrawer extends StatelessWidget {
                       title: const Text('Departments, Categories & Users'),
                       onTap: () {
                         Navigator.pop(context);
-                        context.go('/admin/manage');
+                        context.push('/admin/manage');
                       },
                     ),
                   ],

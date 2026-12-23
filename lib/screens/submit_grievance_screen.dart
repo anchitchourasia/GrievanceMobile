@@ -12,7 +12,8 @@ import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/status_badges.dart';
 
-/// Elderly- and low-literacy-friendly 3-step guided complaint submission wizard.
+/// Single-page grievance submission form with large, readable typography
+/// and a scalable category dropdown.
 class SubmitGrievanceScreen extends ConsumerStatefulWidget {
   const SubmitGrievanceScreen({super.key});
 
@@ -25,7 +26,6 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  int _step = 0; // 0: Category, 1: Details + Priority, 2: Proof & Send
   Department? _hrDepartment;
   List<Category> _categories = const [];
   int? _selectedCategoryId;
@@ -110,49 +110,44 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
     });
   }
 
-  void _nextStep() {
-    final l10n = AppLocalizations.of(context);
-    setState(() => _error = null);
-    if (_step == 0 && _selectedCategoryId == null) {
-      setState(() => _error = l10n.selectCatAndDeptError);
-      return;
-    }
-    if (_step == 1) {
-      final subj = _titleController.text.trim();
-      final desc = _descriptionController.text.trim();
-      if (subj.isEmpty) {
-        setState(() => _error = l10n.subjectRequired);
-        return;
-      }
-      if (subj.length > 200) {
-        setState(() => _error = l10n.subjectMaxLen);
-        return;
-      }
-      if (desc.isEmpty) {
-        setState(() => _error = l10n.descriptionRequired);
-        return;
-      }
-    }
-    setState(() => _step++);
+  Category? get _selectedCategory {
+    if (_selectedCategoryId == null) return null;
+    return _categories
+        .where((c) => c.id == _selectedCategoryId)
+        .firstOrNull;
   }
 
   Future<void> _submit() async {
     final l10n = AppLocalizations.of(context);
+    setState(() => _error = null);
+
     if (_selectedCategoryId == null || _selectedDepartmentId == null) {
       setState(() => _error = l10n.selectCatAndDeptError);
       return;
     }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    final subj = _titleController.text.trim();
+    final desc = _descriptionController.text.trim();
+    if (subj.isEmpty) {
+      setState(() => _error = l10n.subjectRequired);
+      return;
+    }
+    if (subj.length > 200) {
+      setState(() => _error = l10n.subjectMaxLen);
+      return;
+    }
+    if (desc.isEmpty) {
+      setState(() => _error = l10n.descriptionRequired);
+      return;
+    }
+
+    setState(() => _submitting = true);
     try {
       final service = ref.read(grievanceServiceProvider);
       final created = await service.createGrievance(
         categoryId: _selectedCategoryId!,
         departmentId: _selectedDepartmentId!,
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
+        title: subj,
+        description: desc,
         isAnonymous: false,
         language: _selectedLanguage,
         priority: _selectedPriority,
@@ -165,7 +160,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
         );
       }
       if (!mounted) return;
-      context.go('/employee/grievances/${created.id}');
+      context.pushReplacement('/employee/grievances/${created.id}');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -174,33 +169,18 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
     }
   }
 
-  IconData _iconForCategory(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('safe') || lower.contains('ppe')) {
-      return Icons.health_and_safety_rounded;
-    }
-    if (lower.contains('pay') || lower.contains('salary')) {
-      return Icons.payments_rounded;
-    }
-    if (lower.contains('harass') || lower.contains('conduct')) {
-      return Icons.shield_rounded;
-    }
-    if (lower.contains('leave') || lower.contains('shift')) {
-      return Icons.calendar_month_rounded;
-    }
-    if (lower.contains('it') || lower.contains('tech')) {
-      return Icons.computer_rounded;
-    }
-    return Icons.assignment_rounded;
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isHindi = Localizations.localeOf(context).languageCode == 'hi';
-    final stepTitles = isHindi
-        ? ['समस्या का प्रकार चुनें', 'अपनी बात बताएं', 'प्रमाण / दस्तावेज़']
-        : ['What is the issue?', 'Tell us about it', 'Attachment / Proof'];
+    final selectedCat = _selectedCategory;
+
+    final priorities = [
+      ('LOW', isHindi ? 'कम' : 'Low', AppColors.stageResolved),
+      ('MEDIUM', isHindi ? 'मध्यम' : 'Medium', AppColors.stageProgress),
+      ('HIGH', isHindi ? 'उच्च' : 'High', AppColors.stageReview),
+      ('URGENT', isHindi ? 'अत्यावश्यक' : 'Urgent', AppColors.stageOverdue),
+    ];
 
     return AppShell(
       title: l10n.submitGrievanceTitle,
@@ -208,74 +188,325 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                // Wizard progress header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            isHindi
-                                ? 'चरण ${_step + 1} / 3'
-                                : 'STEP ${_step + 1} OF 3',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
-                              color: AppColors.cobaltBlue,
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () => context.go('/employee'),
-                            child: Text(l10n.cancel),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        stepTitles[_step],
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: (_step + 1) / 3,
-                          minHeight: 7,
-                          backgroundColor: AppColors.borderColor,
-                          color: AppColors.cobaltBlue,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Step body
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                isHindi
+                                    ? 'शिकायत विवरण भरें'
+                                    : 'New Grievance Form',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => context.go('/employee'),
+                              child: Text(
+                                l10n.cancel,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
                         if (_error != null) ...[
                           AlertBanner(message: _error!),
                           const SizedBox(height: 12),
                         ],
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          child: KeyedSubtree(
-                            key: ValueKey(_step),
-                            child: _step == 0
-                                ? _buildStep1(l10n, isHindi)
-                                : (_step == 1
-                                      ? _buildStep2(l10n, isHindi)
-                                      : _buildStep3(l10n, isHindi)),
+
+                        // Read-only HR department badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSurface,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            border: Border.all(color: AppColors.borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.business_rounded,
+                                color: AppColors.cobaltBlue,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '${l10n.departmentLabel.replaceAll(' *', '')}: ',
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  _hrDepartment?.name ?? 'HR',
+                                  style: const TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.lock_outline,
+                                size: 18,
+                                color: AppColors.textMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Main form card
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSurface,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            border: Border.all(color: AppColors.borderColor),
+                            boxShadow: AppShadows.card,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Category Dropdown
+                              _FormLabel(l10n.categoryLabel),
+                              const SizedBox(height: 8),
+                              DropdownButtonFormField<int>(
+                                key: ValueKey('cat_$_selectedCategoryId'),
+                                initialValue: _selectedCategoryId,
+                                isExpanded: true,
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 16,
+                                  ),
+                                  hintText: isHindi
+                                      ? 'श्रेणी चुनें'
+                                      : 'Select a category',
+                                ),
+                                items: _categories
+                                    .map(
+                                      (cat) => DropdownMenuItem<int>(
+                                        value: cat.id,
+                                        child: Text(
+                                          cat.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 16.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  setState(() => _selectedCategoryId = value);
+                                },
+                              ),
+                              if (selectedCat != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  l10n.defaultSlaHours(
+                                    selectedCat.defaultSlaHours,
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 18),
+
+                              // Subject
+                              _FormLabel(l10n.subjectLabel),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _titleController,
+                                maxLength: 200,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: l10n.subjectHint,
+                                  hintStyle: const TextStyle(fontSize: 16),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 16,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Description
+                              _FormLabel(l10n.descriptionLabel),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _descriptionController,
+                                minLines: 4,
+                                maxLines: 8,
+                                style: const TextStyle(
+                                  fontSize: 16.5,
+                                  height: 1.45,
+                                  color: AppColors.textPrimary,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: isHindi
+                                      ? 'समस्या का विस्तार से वर्णन करें...'
+                                      : 'Describe the issue in detail...',
+                                  hintStyle: const TextStyle(fontSize: 16),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 16,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Priority
+                              _FormLabel(l10n.priorityLabel),
+                              const SizedBox(height: 10),
+                              GridView.count(
+                                crossAxisCount: 2,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: 2.7,
+                                children: priorities.map((p) {
+                                  final selected = _selectedPriority == p.$1;
+                                  return InkWell(
+                                    onTap: () =>
+                                        setState(() => _selectedPriority = p.$1),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.pill,
+                                    ),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? p.$3
+                                            : AppColors.bgSurface,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadii.pill,
+                                        ),
+                                        border: Border.all(
+                                          color: selected
+                                              ? p.$3
+                                              : p.$3.withValues(alpha: 0.45),
+                                          width: 1.6,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        p.$2,
+                                        style: TextStyle(
+                                          fontSize: 15.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: selected ? Colors.white : p.$3,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Attachment card
+                        Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: AppColors.bgSurface,
+                            borderRadius: BorderRadius.circular(AppRadii.md),
+                            border: Border.all(color: AppColors.borderColor),
+                            boxShadow: AppShadows.card,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _FormLabel(l10n.attachmentLabel),
+                              const SizedBox(height: 12),
+                              if (_selectedFile == null)
+                                SizedBox(
+                                  height: 54,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _pickFile,
+                                    icon: const Icon(
+                                      Icons.upload_file_rounded,
+                                      size: 23,
+                                    ),
+                                    label: Text(
+                                      l10n.chooseFile,
+                                      style: const TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.insert_drive_file_rounded,
+                                      color: AppColors.cobaltBlue,
+                                      size: 24,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        '${_selectedFile!.name} (${(_selectedFileSize / (1024 * 1024)).toStringAsFixed(2)} MB)',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => setState(() {
+                                        _selectedFile = null;
+                                        _selectedFileSize = 0;
+                                      }),
+                                      child: Text(
+                                        l10n.removeLabel,
+                                        style: const TextStyle(
+                                          color: AppColors.danger,
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
                           ),
                         ),
                       ],
@@ -283,7 +514,7 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                   ),
                 ),
 
-                // Big elderly-friendly bottom navigation bar for wizard
+                // Sticky bottom Submit button
                 Container(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
                   decoration: const BoxDecoration(
@@ -292,326 +523,52 @@ class _SubmitGrievanceScreenState extends ConsumerState<SubmitGrievanceScreen> {
                       top: BorderSide(color: AppColors.borderColor),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      if (_step > 0) ...[
-                        SizedBox(
-                          height: 52,
-                          child: OutlinedButton.icon(
-                            onPressed: _submitting
-                                ? null
-                                : () => setState(() => _step--),
-                            icon: const Icon(Icons.arrow_back_rounded),
-                            label: Text(l10n.back),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      Expanded(
-                        child: SizedBox(
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            onPressed: _submitting
-                                ? null
-                                : (_step < 2 ? _nextStep : _submit),
-                            icon: _submitting
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.abyssNavy,
-                                    ),
-                                  )
-                                : Icon(
-                                    _step < 2
-                                        ? Icons.arrow_forward_rounded
-                                        : Icons.send_rounded,
-                                  ),
-                            iconAlignment: IconAlignment.end,
-                            label: Text(
-                              _step < 2
-                                  ? (isHindi ? 'आगे बढ़ें' : 'Next')
-                                  : l10n.submit,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton.icon(
+                      onPressed: _submitting ? null : _submit,
+                      icon: _submitting
+                          ? const SizedBox(
+                              width: 19,
+                              height: 19,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.abyssNavy,
                               ),
-                            ),
-                          ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 20),
+                      iconAlignment: IconAlignment.end,
+                      label: Text(
+                        l10n.submit,
+                        style: const TextStyle(
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],
             ),
     );
   }
+}
 
-  Widget _buildStep1(AppLocalizations l10n, bool isHindi) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Read-only HR badge
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: AppColors.bgSurface,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.borderColor),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.business_rounded, color: AppColors.cobaltBlue),
-              const SizedBox(width: 10),
-              Text(
-                '${l10n.departmentLabel.replaceAll(' *', '')}: ',
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  _hrDepartment?.name ?? 'HR',
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.lock_outline,
-                size: 16,
-                color: AppColors.textMuted,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.25,
-          children: _categories.map((cat) {
-            final selected = cat.id == _selectedCategoryId;
-            return InkWell(
-              onTap: () => setState(() => _selectedCategoryId = cat.id),
-              borderRadius: BorderRadius.circular(AppRadii.md),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.cobaltBlue : AppColors.bgSurface,
-                  borderRadius: BorderRadius.circular(AppRadii.md),
-                  border: Border.all(
-                    color: selected
-                        ? AppColors.cobaltBlue
-                        : AppColors.borderColor,
-                    width: selected ? 2 : 1,
-                  ),
-                  boxShadow: AppShadows.card,
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _iconForCategory(cat.name),
-                      size: 30,
-                      color: selected ? Colors.white : AppColors.cobaltBlue,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      cat.name,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? Colors.white : AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
+class _FormLabel extends StatelessWidget {
+  const _FormLabel(this.text);
 
-  Widget _buildStep2(AppLocalizations l10n, bool isHindi) {
-    final priorities = [
-      ('LOW', isHindi ? 'कम' : 'Low', AppColors.stageResolved),
-      ('MEDIUM', isHindi ? 'मध्यम' : 'Medium', AppColors.stageProgress),
-      ('HIGH', isHindi ? 'उच्च' : 'High', AppColors.stageReview),
-      ('URGENT', isHindi ? 'अत्यावश्यक' : 'Urgent', AppColors.stageOverdue),
-    ];
+  final String text;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        border: Border.all(color: AppColors.borderColor),
-        boxShadow: AppShadows.card,
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 16.5,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textPrimary,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.subjectLabel,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _titleController,
-            maxLength: 200,
-            style: const TextStyle(fontSize: 16),
-            decoration: InputDecoration(hintText: l10n.subjectHint),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            l10n.descriptionLabel,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _descriptionController,
-            minLines: 4,
-            maxLines: 7,
-            style: const TextStyle(fontSize: 15.5),
-            decoration: InputDecoration(hintText: l10n.descriptionHint),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            l10n.priorityLabel,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.8,
-            children: priorities.map((p) {
-              final selected = _selectedPriority == p.$1;
-              return InkWell(
-                onTap: () => setState(() => _selectedPriority = p.$1),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: selected ? p.$3 : AppColors.bgSurface,
-                    borderRadius: BorderRadius.circular(AppRadii.pill),
-                    border: Border.all(
-                      color: selected ? p.$3 : p.$3.withValues(alpha: 0.45),
-                      width: 1.5,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    p.$2,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: selected ? Colors.white : p.$3,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStep3(AppLocalizations l10n, bool isHindi) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Proof / Attachment card
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: AppColors.bgSurface,
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            border: Border.all(color: AppColors.borderColor),
-            boxShadow: AppShadows.card,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.attachmentLabel,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_selectedFile == null)
-                SizedBox(
-                  height: 54,
-                  child: OutlinedButton.icon(
-                    onPressed: _pickFile,
-                    icon: const Icon(Icons.upload_file_rounded, size: 22),
-                    label: Text(l10n.chooseFile),
-                  ),
-                )
-              else
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.insert_drive_file_rounded,
-                      color: AppColors.cobaltBlue,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${_selectedFile!.name} (${(_selectedFileSize / (1024 * 1024)).toStringAsFixed(2)} MB)',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _selectedFile = null;
-                        _selectedFileSize = 0;
-                      }),
-                      child: Text(
-                        l10n.removeLabel,
-                        style: const TextStyle(color: AppColors.danger),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

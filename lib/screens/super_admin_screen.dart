@@ -130,7 +130,7 @@ class _SuperAdminScreenState extends ConsumerState<SuperAdminScreen> {
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
-                  onPressed: () => context.go('/admin'),
+                  onPressed: () => context.push('/admin'),
                   icon: const Icon(Icons.arrow_forward, size: 18),
                   label: const Text('Open Admin Portal'),
                 ),

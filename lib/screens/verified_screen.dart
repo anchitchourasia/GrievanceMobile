@@ -28,7 +28,7 @@ class VerifiedScreen extends ConsumerStatefulWidget {
 }
 
 class _VerifiedScreenState extends ConsumerState<VerifiedScreen> {
-  static const Duration _autoRedirectDelay = Duration(milliseconds: 1200);
+  static const Duration _autoRedirectDelay = Duration(milliseconds: 650);
   Timer? _redirectTimer;
   bool _navigated = false;
 
@@ -50,9 +50,9 @@ class _VerifiedScreenState extends ConsumerState<VerifiedScreen> {
 
     final res = widget.verifyResponse;
     if (res != null) {
+      final router = GoRouter.of(context);
       await ref.read(authStateProvider.notifier).setAuthenticatedSession(res);
-      if (!mounted) return;
-      context.go(res.user.role.homeRoute);
+      router.go(res.user.role.homeRoute);
       return;
     }
     widget.onStartOver();
@@ -66,15 +66,19 @@ class _VerifiedScreenState extends ConsumerState<VerifiedScreen> {
         canPop: false,
         child: Scaffold(
           backgroundColor: OtpDarkColors.background,
-          body: Container(
-            decoration: OtpDarkTheme.backgroundGradient,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: OtpDarkSpacing.horizontalPadding,
-                ),
-                child: Column(
-                  children: [
+          body: SizedBox.expand(
+            child: Container(
+              width: double.infinity,
+              height: double.infinity,
+              decoration: OtpDarkTheme.backgroundGradient,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: OtpDarkSpacing.horizontalPadding,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
                     const Spacer(flex: 3),
                     // Layered check circles: translucent outer + bright inner
                     SizedBox(
@@ -142,8 +146,9 @@ class _VerifiedScreenState extends ConsumerState<VerifiedScreen> {
                         height: 1.45,
                       ),
                     ),
-                    const Spacer(flex: 4),
-                  ],
+                      const Spacer(flex: 4),
+                    ],
+                  ),
                 ),
               ),
             ),

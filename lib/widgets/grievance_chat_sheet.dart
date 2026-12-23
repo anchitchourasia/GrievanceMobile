@@ -34,7 +34,6 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
   final FlutterTts _tts = FlutterTts();
 
   late Grievance _grievance;
-  bool _isInternalNote = false;
   bool _isSending = false;
   bool _isRefreshing = false;
   int? _speakingReplyId;
@@ -138,14 +137,13 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
       await service.addReply(
         grievanceId: _grievance.id,
         message: text,
-        isInternalNote: widget.isAdminMode ? _isInternalNote : false,
+        isInternalNote: true,
       );
       _controller.clear();
       final updated = await service.getGrievanceById(_grievance.id);
       if (!mounted) return;
       setState(() {
         _grievance = updated;
-        _isInternalNote = false;
       });
       widget.onGrievanceUpdated?.call();
       _scrollToBottom();
@@ -255,7 +253,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
   }
 
   Widget _buildHeader() {
-    final replyCount = _grievance.replies.length;
+    final replyCount = _grievance.replies.where((r) => r.isInternalNote).length;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -304,7 +302,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${_grievance.displayTicket} · Group Discussion',
+                      '${_grievance.displayTicket} · Internal Chat',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -315,7 +313,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${_grievance.isAnonymous ? 'Complainant (Anonymous)' : _grievance.displaySubmitter} · Authorities · $replyCount msg${replyCount == 1 ? '' : 's'}',
+                      'Admin & Assigned Handler Only · $replyCount msg${replyCount == 1 ? '' : 's'}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -354,7 +352,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
   }
 
   Widget _buildMessages(AuthUser? currentUser) {
-    final replies = _grievance.replies;
+    final replies = _grievance.replies.where((r) => r.isInternalNote).toList();
     if (replies.isEmpty) {
       return Center(
         child: Padding(
@@ -385,7 +383,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Start the discussion below. Authorized admins and the complainant can communicate here.',
+                'Private chat between Admin and assigned handler only. Hidden from the requester.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14.5,
@@ -495,50 +493,17 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.isAdminMode) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _ModePill(
-                    label: 'Public Reply',
-                    icon: Icons.public_outlined,
-                    selected: !_isInternalNote,
-                    activeColor: AppColors.glacierCyan,
-                    activeText: AppColors.obsidian,
-                    onTap: () => setState(() => _isInternalNote = false),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ModePill(
-                    label: 'Internal Note',
-                    icon: Icons.lock_outline,
-                    selected: _isInternalNote,
-                    activeColor: AppColors.warningSoft,
-                    activeBorder: AppColors.warning,
-                    activeText: AppColors.warning,
-                    onTap: () => setState(() => _isInternalNote = true),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: _isInternalNote
-                        ? AppColors.warningSoft.withValues(alpha: 0.6)
-                        : AppColors.bgPage,
+                    color: AppColors.warningSoft.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: _isInternalNote
-                          ? AppColors.warning
-                          : AppColors.borderColor,
-                      width: _isInternalNote ? 1.5 : 1.0,
+                      color: AppColors.warning,
+                      width: 1.5,
                     ),
                   ),
                   child: TextField(
@@ -553,21 +518,17 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                       fontSize: 15.5,
                       fontWeight: FontWeight.w500,
                     ),
-                    decoration: InputDecoration(
-                      hintText: _isInternalNote
-                          ? 'Write private internal note...'
-                          : 'Type your message...',
+                    decoration: const InputDecoration(
+                      hintText: 'Write private internal message...',
                       hintStyle: TextStyle(
-                        color: _isInternalNote
-                            ? AppColors.warning
-                            : AppColors.textMuted,
+                        color: AppColors.warning,
                         fontSize: 15,
                       ),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
-                      contentPadding: const EdgeInsets.symmetric(
+                      contentPadding: EdgeInsets.symmetric(
                         horizontal: 18,
                         vertical: 12,
                       ),
@@ -587,11 +548,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: canSend
-                        ? (_isInternalNote
-                              ? AppColors.warning
-                              : AppColors.glacierCyan)
-                        : AppColors.iceMist,
+                    color: canSend ? AppColors.warning : AppColors.iceMist,
                     shape: BoxShape.circle,
                   ),
                   child: _isSending
@@ -605,11 +562,7 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
                         )
                       : Icon(
                           Icons.arrow_upward_rounded,
-                          color: canSend
-                              ? (_isInternalNote
-                                    ? Colors.white
-                                    : AppColors.obsidian)
-                              : AppColors.steelGray,
+                          color: canSend ? Colors.white : AppColors.steelGray,
                           size: 21,
                         ),
                 ),
@@ -617,66 +570,6 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.activeColor,
-    required this.activeText,
-    required this.onTap,
-    this.activeBorder,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color activeColor;
-  final Color activeText;
-  final Color? activeBorder;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? activeColor : AppColors.bgPage,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-          border: Border.all(
-            color: selected
-                ? (activeBorder ?? activeColor)
-                : AppColors.borderColor,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? activeText : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? activeText : AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

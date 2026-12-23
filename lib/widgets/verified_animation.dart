@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -23,6 +24,8 @@ class VerifiedAnimation extends StatefulWidget {
 class _VerifiedAnimationState extends State<VerifiedAnimation>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Timer? _failsafeTimer;
+  bool _completed = false;
 
   @override
   void initState() {
@@ -32,15 +35,29 @@ class _VerifiedAnimationState extends State<VerifiedAnimation>
       duration: OtpDarkDurations.successAnimation,
     );
     _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) {
-        widget.onCompleted();
+      if (status == AnimationStatus.completed) {
+        _finishOnce();
       }
     });
     _controller.forward();
+    // Failsafe so navigation never stalls on the padlock frame if Android
+    // drops frames or throttles the ticker during keyboard dismissal.
+    _failsafeTimer = Timer(
+      OtpDarkDurations.successAnimation + const Duration(milliseconds: 250),
+      _finishOnce,
+    );
+  }
+
+  void _finishOnce() {
+    if (_completed || !mounted) return;
+    _completed = true;
+    _failsafeTimer?.cancel();
+    widget.onCompleted();
   }
 
   @override
   void dispose() {
+    _failsafeTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -53,7 +70,7 @@ class _VerifiedAnimationState extends State<VerifiedAnimation>
         absorbing: true,
         child: SizedBox.expand(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
             child: Container(
               color: OtpDarkColors.backdropScrim,
               alignment: Alignment.center,
@@ -117,12 +134,14 @@ class _VerifiedMorphPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     if (progress < 0.22) {
-      final p = Curves.easeOutBack.transform((progress / 0.22).clamp(0.0, 1.0));
-      final r = 38.0 * p;
+      final p = Curves.easeOutBack
+          .transform((progress / 0.22).clamp(0.0, 1.0))
+          .clamp(0.0, 1.25);
+      final r = (38.0 * p).clamp(0.0, 60.0);
       canvas.drawCircle(center, r, yellowPaint);
       canvas.drawCircle(
         center,
-        6.0 * p,
+        (6.0 * p).clamp(0.0, 12.0),
         Paint()..color = OtpDarkColors.background,
       );
       return;

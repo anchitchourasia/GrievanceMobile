@@ -435,6 +435,14 @@ class GrievanceVerticalTimeline extends StatelessWidget {
         break;
       }
     }
+    // When resolved via `resolutionNote`, the backend stores the remark
+    // without the legacy "Resolution Remark:" prefix — show the latest public
+    // reply under the Resolved stage rather than Working On It.
+    if (resolutionReply == null &&
+        current == GrievanceStage.resolved &&
+        publicReplies.isNotEmpty) {
+      resolutionReply = publicReplies.last;
+    }
 
     final nonResolutionReplies = publicReplies
         .where((r) => r != resolutionReply)

@@ -31,7 +31,10 @@ class GrievancesListScreen extends ConsumerStatefulWidget {
 }
 
 class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
+  static const int _pageSize = 10;
+
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   List<Grievance> _grievances = const [];
   List<Category> _categories = const [];
   List<Department> _departments = const [];
@@ -40,6 +43,7 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
   String _selectedPriority = '';
   int? _categoryFilter;
   int? _departmentFilter;
+  int _currentPage = 1;
 
   bool _loading = true;
   String? _error;
@@ -78,9 +82,23 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     _dashboardSub?.cancel();
     _syncSub?.cancel();
     super.dispose();
+  }
+
+  void _goToPage(int page, int totalPages) {
+    final target = page.clamp(1, totalPages);
+    if (target == _currentPage) return;
+    setState(() => _currentPage = target);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   Future<void> _loadData() async {
@@ -104,11 +122,15 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
           _grievances = results[0] as List<Grievance>;
           _categories = results[1] as List<Category>;
           _departments = results[2] as List<Department>;
+          _currentPage = 1;
         });
       } else {
         final list = await ref.read(grievanceServiceProvider).getMyGrievances();
         if (!mounted) return;
-        setState(() => _grievances = list);
+        setState(() {
+          _grievances = list;
+          _currentPage = 1;
+        });
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -161,6 +183,15 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
     final isHindi = Localizations.localeOf(context).languageCode == 'hi';
     final isAdmin = _isAdmin;
     final filtered = _filteredGrievances;
+    final totalPages = filtered.isEmpty
+        ? 1
+        : (filtered.length / _pageSize).ceil();
+    final safePage = _currentPage.clamp(1, totalPages);
+    final startIdx = (safePage - 1) * _pageSize;
+    final endIdx = (startIdx + _pageSize).clamp(0, filtered.length);
+    final pageItems = filtered.isEmpty
+        ? const <Grievance>[]
+        : filtered.sublist(startIdx, endIdx);
 
     final scopeChips = isAdmin
         ? [
@@ -226,6 +257,7 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
       body: RefreshIndicator(
         onRefresh: _loadData,
         child: ListView(
+          controller: _scrollController,
           padding: EdgeInsets.fromLTRB(16, 12, 16, isAdmin ? 28 : 92),
           children: [
             Row(
@@ -237,7 +269,9 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '${filtered.length} / ${_grievances.length}',
+                  filtered.length > _pageSize
+                      ? '${startIdx + 1}–$endIdx / ${filtered.length}'
+                      : '${filtered.length} / ${_grievances.length}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -249,7 +283,7 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
             const SizedBox(height: 8),
             TextField(
               controller: _searchController,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _currentPage = 1),
               decoration: InputDecoration(
                 hintText: isHindi
                     ? 'टिकट, विषय या श्रेणी खोजें...'
@@ -260,7 +294,7 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () {
                           _searchController.clear();
-                          setState(() {});
+                          setState(() => _currentPage = 1);
                         },
                       )
                     : null,
@@ -306,7 +340,10 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                         fontWeight: FontWeight.w700,
                         color: selected ? Colors.white : chip.$3,
                       ),
-                      onSelected: (_) => setState(() => _filter = chip.$1),
+                      onSelected: (_) => setState(() {
+                        _filter = chip.$1;
+                        _currentPage = 1;
+                      }),
                     ),
                   );
                 }).toList(),
@@ -347,8 +384,10 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                               ? AppColors.abyssNavy
                               : AppColors.textSecondary,
                         ),
-                        onSelected: (_) =>
-                            setState(() => _selectedPriority = entry.$1),
+                        onSelected: (_) => setState(() {
+                          _selectedPriority = entry.$1;
+                          _currentPage = 1;
+                        }),
                       ),
                     ),
                 ],
@@ -488,8 +527,8 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
               )
-            else
-              ...filtered.asMap().entries.map(
+            else ...[
+              ...pageItems.asMap().entries.map(
                 (entry) => StaggeredFadeSlide(
                   index: entry.key,
                   child: Padding(
@@ -508,8 +547,94 @@ class _GrievancesListScreenState extends ConsumerState<GrievancesListScreen> {
                   ),
                 ),
               ),
+              if (totalPages > 1) ...[
+                const SizedBox(height: 6),
+                _PaginationBar(
+                  currentPage: safePage,
+                  totalPages: totalPages,
+                  isHindi: isHindi,
+                  onPrev: safePage > 1
+                      ? () => _goToPage(safePage - 1, totalPages)
+                      : null,
+                  onNext: safePage < totalPages
+                      ? () => _goToPage(safePage + 1, totalPages)
+                      : null,
+                ),
+              ],
+            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.currentPage,
+    required this.totalPages,
+    required this.isHindi,
+    this.onPrev,
+    this.onNext,
+  });
+
+  final int currentPage;
+  final int totalPages;
+  final bool isHindi;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.bgSurface,
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: AppColors.borderColor),
+        boxShadow: AppShadows.card,
+      ),
+      child: Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: onPrev,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: const Size(0, 40),
+            ),
+            icon: const Icon(Icons.chevron_left_rounded, size: 18),
+            label: Text(
+              isHindi ? 'पिछला' : 'Prev',
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              isHindi
+                  ? 'पृष्ठ $currentPage / $totalPages'
+                  : 'Page $currentPage of $totalPages',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: onNext,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              minimumSize: const Size(0, 40),
+            ),
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            iconAlignment: IconAlignment.end,
+            label: Text(
+              isHindi ? 'अगला' : 'Next',
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }
