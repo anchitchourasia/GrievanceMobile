@@ -15,6 +15,7 @@ import '../providers/app_providers.dart';
 import '../widgets/app_shell.dart';
 import '../widgets/grievance_card.dart';
 import '../widgets/grievance_chat_sheet.dart';
+import '../widgets/grievance_progress_tracker.dart';
 import '../widgets/status_badges.dart';
 import 'assignment_confirmation_screen.dart';
 
@@ -45,6 +46,10 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   // Admin controls state
   List<Department> _adminDepartments = const [];
   List<ManagedUser> _adminUsers = const [];
+  bool _usingCategoryHandlers = false;
+  bool _showReassignForm = false;
+  final TextEditingController _reassignmentReasonController =
+      TextEditingController();
   int? _assignDepartmentId;
   int? _assignUserId;
   DateTime? _selectedSlaDueAt;
@@ -64,6 +69,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
 
   @override
   void dispose() {
+    _reassignmentReasonController.dispose();
     _tts.stop();
     super.dispose();
   }
@@ -81,6 +87,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
 
       List<Department> depts = _adminDepartments;
       List<ManagedUser> users = _adminUsers;
+      bool usingCategoryHandlers = _usingCategoryHandlers;
 
       final currentUser = ref.read(authStateProvider).user;
       final canUseAdminControls =
@@ -91,16 +98,26 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
 
       if (canUseAdminControls) {
         final adminService = ref.read(adminServiceProvider);
+        final categoryId = grievance.categoryId;
+        final Future<List<ManagedUser>> usersFuture = categoryId != null
+            ? adminService.getCategoryHandlers(categoryId)
+            : adminService.getUsers();
+        usingCategoryHandlers = categoryId != null;
+
         final results = await Future.wait([
           adminService.getDepartments(),
-          adminService.getUsers(),
+          usersFuture,
         ]);
         depts = (results[0] as List<Department>)
             .where((d) => d.isActive)
             .toList();
-        users = (results[1] as List<ManagedUser>)
-            .where((u) => u.isActive)
-            .toList();
+        users = (results[1] as List<ManagedUser>).where((u) {
+          if (usingCategoryHandlers) {
+            return u.isActive;
+          }
+          final role = u.role.toUpperCase();
+          return u.isActive && (role == 'ADMIN' || role == 'SUPER_ADMIN');
+        }).toList();
       }
 
       final validDeptId = depts.any((d) => d.id == grievance.departmentId)
@@ -117,6 +134,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
         _grievance = grievance;
         _adminDepartments = depts;
         _adminUsers = users;
+        _usingCategoryHandlers = usingCategoryHandlers;
         _assignDepartmentId = validDeptId;
         _assignUserId = validUserId;
         if (grievance.slaDueAt != null && grievance.slaDueAt!.isNotEmpty) {
@@ -223,14 +241,38 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
         (g.assignedToName != null && g.assignedToName!.isNotEmpty);
   }
 
+  bool get _isTicketClosed {
+    final g = _grievance;
+    if (g == null) return false;
+    return g.status == 'CLOSED' || g.status == 'RESOLVED';
+  }
+
+  bool get _isCurrentUserAdmin {
+    final currentUser = ref.read(authStateProvider).user;
+    if (currentUser == null) return false;
+    return currentUser.role == UserRole.admin ||
+        currentUser.role == UserRole.superAdmin;
+  }
+
+  bool get _isCurrentUserAssignedHandler {
+    final g = _grievance;
+    final currentUser = ref.read(authStateProvider).user;
+    if (g == null || currentUser == null) return false;
+    return g.assignedToUserId != null && g.assignedToUserId == currentUser.id;
+  }
+
   Future<void> _assignTicket() async {
+    if (_isTicketClosed) return;
     if (_assignDepartmentId == null || _assignUserId == null) return;
     final wasAlreadyAssigned = _isTicketAssigned;
+    final reason = wasAlreadyAssigned
+        ? _reassignmentReasonController.text.trim()
+        : null;
     final selectedUser = _adminUsers.firstWhere(
       (u) => u.id == _assignUserId,
       orElse: () => ManagedUser(
         id: _assignUserId!,
-        fullName: 'Selected Assignee',
+        fullName: 'Selected Handler',
         email: '',
         mobile: '',
         role: 'ADMIN',
@@ -257,7 +299,12 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
             grievanceId: widget.grievanceId,
             departmentId: _assignDepartmentId!,
             assignedToUserId: _assignUserId!,
+            reassignmentReason: reason,
           );
+      _reassignmentReasonController.clear();
+      if (mounted) {
+        setState(() => _showReassignForm = false);
+      }
       await _loadData();
       if (!mounted) return;
       final g = _grievance;
@@ -289,10 +336,50 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
     }
   }
 
+  Future<void> _promptResolveWithRemark() async {
+    if (!_isCurrentUserAssignedHandler || _isTicketClosed) return;
+    final remark = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const _ResolveRemarkDialog(),
+    );
+
+    if (remark == null || remark.isEmpty || !mounted) return;
+
+    setState(() {
+      _savingAdminAction = true;
+      _error = null;
+    });
+    try {
+      final slaFormatted = _selectedSlaDueAt == null
+          ? null
+          : DateFormat("yyyy-MM-dd'T'HH:mm:ss").format(_selectedSlaDueAt!);
+      await ref
+          .read(adminServiceProvider)
+          .updateGrievanceStatus(
+            grievanceId: widget.grievanceId,
+            status: 'RESOLVED',
+            slaDueAt: slaFormatted,
+            resolutionNote: remark,
+          );
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Grievance marked as resolved')),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _savingAdminAction = false);
+    }
+  }
+
   Future<void> _submitStatusOrSla({
     required String status,
     required String successMessage,
   }) async {
+    if (!_isCurrentUserAdmin || _isTicketClosed) return;
     setState(() {
       _savingAdminAction = true;
       _error = null;
@@ -322,6 +409,7 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
   }
 
   Future<void> _pickSlaDateTime() async {
+    if (!_isCurrentUserAdmin || _isTicketClosed) return;
     final now = DateTime.now();
     final initial = _selectedSlaDueAt ?? now.add(const Duration(days: 2));
     final date = await showDatePicker(
@@ -425,6 +513,8 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
                     AlertBanner(message: _error!),
                   ],
                   const SizedBox(height: 8),
+                  GrievanceVerticalTimeline(grievance: g),
+                  const SizedBox(height: 14),
                   _buildMainTicketCard(g),
                   if (widget.isAdminMode) ...[
                     const SizedBox(height: 14),
@@ -591,273 +681,509 @@ class _GrievanceDetailScreenState extends ConsumerState<GrievanceDetailScreen> {
           ),
           Padding(
             padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.bgPage,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(color: AppColors.borderColor),
-                  ),
-                  child: Column(
+            child: _isTicketClosed
+                ? Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.stageResolvedSoft,
+                      borderRadius: BorderRadius.circular(AppRadii.md),
+                      border: Border.all(
+                        color: AppColors.stageResolvedDot.withValues(
+                          alpha: 0.4,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.verified_rounded,
+                                size: 20,
+                                color: AppColors.stageResolved,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Closed · Read-Only',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'This grievance is resolved and closed. Please raise a new grievance if you need further assistance.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(height: 1),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 10,
+                          children: [
+                            _MetaItem(
+                              label: 'Assigned To',
+                              value: _grievance?.assignedToName ?? '—',
+                            ),
+                            _MetaItem(
+                              label: 'Department',
+                              value: _grievance?.departmentName ?? '—',
+                            ),
+                            _MetaItem(
+                              label: 'SLA Due',
+                              value: formatDisplayDate(_grievance?.slaDueAt),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.assignment_ind_outlined,
-                            size: 17,
-                            color: AppColors.obsidian,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Assign Ticket',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgPage,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          border: Border.all(color: AppColors.borderColor),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.assignment_ind_outlined,
+                                  size: 17,
+                                  color: AppColors.obsidian,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _isTicketAssigned
+                                      ? 'Assigned Handler'
+                                      : 'Assign Ticket',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (_isTicketAssigned)
+                                  TextButton.icon(
+                                    onPressed: _savingAdminAction
+                                        ? null
+                                        : () => setState(() {
+                                            _showReassignForm =
+                                                !_showReassignForm;
+                                          }),
+                                    icon: Icon(
+                                      _showReassignForm
+                                          ? Icons.close_rounded
+                                          : Icons.swap_horiz_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      _showReassignForm ? 'Cancel' : 'Reassign',
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ),
-                          const Spacer(),
-                          if (_isTicketAssigned)
-                            const StatusPill(
-                              label: 'Assigned',
-                              foreground: AppColors.obsidian,
-                              background: AppColors.iceMist,
-                            ),
-                        ],
+                            const SizedBox(height: 12),
+                            if (_isTicketAssigned && !_showReassignForm) ...[
+                              Wrap(
+                                spacing: 16,
+                                runSpacing: 10,
+                                children: [
+                                  _MetaItem(
+                                    label: 'Assigned To',
+                                    value: _grievance?.assignedToName ?? '—',
+                                  ),
+                                  _MetaItem(
+                                    label: 'Department',
+                                    value: _grievance?.departmentName ?? '—',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Tap Reassign above if the current handler is on leave or unavailable. Status will be preserved.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ] else ...[
+                              DropdownButtonFormField<int>(
+                                key: ValueKey(
+                                  'assign_dept_${_assignDepartmentId}_${_adminDepartments.length}',
+                                ),
+                                initialValue: _assignDepartmentId,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Department',
+                                  prefixIcon: Icon(
+                                    Icons.business_outlined,
+                                    size: 18,
+                                  ),
+                                ),
+                                items: _adminDepartments
+                                    .map(
+                                      (d) => DropdownMenuItem(
+                                        value: d.id,
+                                        child: Text(d.name),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) =>
+                                    setState(() => _assignDepartmentId = v),
+                              ),
+                              const SizedBox(height: 10),
+                              if (_adminUsers.isEmpty)
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.warningSoft,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.sm,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.warning.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _usingCategoryHandlers
+                                        ? 'No designated handlers configured for this category yet.'
+                                        : 'No active handlers available.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.warning,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                )
+                              else
+                                DropdownButtonFormField<int>(
+                                  key: ValueKey(
+                                    'assign_user_${_assignUserId}_${_adminUsers.length}',
+                                  ),
+                                  initialValue: _assignUserId,
+                                  isExpanded: true,
+                                  decoration: InputDecoration(
+                                    labelText: _usingCategoryHandlers
+                                        ? 'Category Handler'
+                                        : 'Assignee',
+                                    prefixIcon: const Icon(
+                                      Icons.person_outline,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  items: _adminUsers
+                                      .map(
+                                        (u) => DropdownMenuItem(
+                                          value: u.id,
+                                          child: Text(
+                                            '${u.fullName} (${u.role})',
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: (v) =>
+                                      setState(() => _assignUserId = v),
+                                ),
+                              if (_isTicketAssigned) ...[
+                                const SizedBox(height: 10),
+                                TextField(
+                                  controller: _reassignmentReasonController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Reassignment Reason (Optional)',
+                                    hintText: 'e.g., Handler on leave',
+                                    prefixIcon: Icon(
+                                      Icons.notes_outlined,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              ElevatedButton.icon(
+                                onPressed:
+                                    (_savingAdminAction ||
+                                        _adminUsers.isEmpty ||
+                                        _assignDepartmentId == null ||
+                                        _assignUserId == null)
+                                    ? null
+                                    : _assignTicket,
+                                icon: Icon(
+                                  _isTicketAssigned
+                                      ? Icons.swap_horiz_rounded
+                                      : Icons.person_add_alt_1_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _savingAdminAction
+                                      ? (_isTicketAssigned
+                                            ? 'Reassigning...'
+                                            : 'Assigning...')
+                                      : (_isTicketAssigned
+                                            ? 'Confirm Reassignment'
+                                            : 'Assign Ticket'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
-                        key: ValueKey(
-                          'assign_dept_${_assignDepartmentId}_${_adminDepartments.length}',
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.bgPage,
+                          borderRadius: BorderRadius.circular(AppRadii.md),
+                          border: Border.all(color: AppColors.borderColor),
                         ),
-                        initialValue: _assignDepartmentId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Department',
-                          prefixIcon: Icon(Icons.business_outlined, size: 18),
-                        ),
-                        items: _adminDepartments
-                            .map(
-                              (d) => DropdownMenuItem(
-                                value: d.id,
-                                child: Text(d.name),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) =>
-                            setState(() => _assignDepartmentId = v),
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<int>(
-                        key: ValueKey(
-                          'assign_user_${_assignUserId}_${_adminUsers.length}',
-                        ),
-                        initialValue: _assignUserId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Assignee',
-                          prefixIcon: Icon(Icons.person_outline, size: 18),
-                        ),
-                        items: _adminUsers
-                            .map(
-                              (u) => DropdownMenuItem(
-                                value: u.id,
-                                child: Text('${u.fullName} (${u.role})'),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() => _assignUserId = v),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton.icon(
-                        onPressed: _savingAdminAction ? null : _assignTicket,
-                        icon: Icon(
-                          _isTicketAssigned
-                              ? Icons.edit_outlined
-                              : Icons.person_add_alt_1_outlined,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _savingAdminAction
-                              ? (_isTicketAssigned
-                                    ? 'Updating...'
-                                    : 'Assigning...')
-                              : (_isTicketAssigned
-                                    ? 'Edit Assignment'
-                                    : 'Assign Ticket'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.bgPage,
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(color: AppColors.borderColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.schedule,
-                            size: 17,
-                            color: AppColors.obsidian,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'SLA & Resolution',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.schedule,
+                                  size: 17,
+                                  color: AppColors.obsidian,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'SLA & Resolution',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      InkWell(
-                        onTap: _savingAdminAction ? null : _pickSlaDateTime,
-                        borderRadius: BorderRadius.circular(AppRadii.sm),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.bgSurface,
-                            borderRadius: BorderRadius.circular(AppRadii.sm),
-                            border: Border.all(color: AppColors.borderColor),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.event_outlined,
-                                size: 18,
-                                color: AppColors.slateCharcoal,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                            const SizedBox(height: 12),
+                            InkWell(
+                              onTap:
+                                  (_savingAdminAction || !_isCurrentUserAdmin)
+                                  ? null
+                                  : _pickSlaDateTime,
+                              borderRadius: BorderRadius.circular(AppRadii.sm),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.bgSurface,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.sm,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.borderColor,
+                                  ),
+                                ),
+                                child: Row(
                                   children: [
-                                    const Text(
-                                      'SLA Deadline',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted,
-                                        fontWeight: FontWeight.w600,
+                                    const Icon(
+                                      Icons.event_outlined,
+                                      size: 18,
+                                      color: AppColors.slateCharcoal,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'SLA Deadline',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.textMuted,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _selectedSlaDueAt == null
+                                                ? (_isCurrentUserAdmin
+                                                      ? 'Tap to set SLA due date'
+                                                      : 'Not set yet')
+                                                : DateFormat(
+                                                    'dd MMM yyyy, HH:mm',
+                                                  ).format(_selectedSlaDueAt!),
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _selectedSlaDueAt == null
-                                          ? 'Tap to set SLA due date'
-                                          : DateFormat(
-                                              'dd MMM yyyy, HH:mm',
-                                            ).format(_selectedSlaDueAt!),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
+                                    if (_isCurrentUserAdmin)
+                                      const Icon(
+                                        Icons.edit_calendar_outlined,
+                                        size: 18,
+                                        color: AppColors.steelGray,
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),
-                              const Icon(
-                                Icons.edit_calendar_outlined,
-                                size: 18,
-                                color: AppColors.steelGray,
+                            ),
+                            if (_isCurrentUserAdmin ||
+                                _isCurrentUserAssignedHandler) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  if (_isCurrentUserAdmin)
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed:
+                                            (_savingAdminAction ||
+                                                _selectedSlaDueAt == null)
+                                            ? null
+                                            : () => _submitStatusOrSla(
+                                                status:
+                                                    _grievance?.status ??
+                                                    'SUBMITTED',
+                                                successMessage:
+                                                    'SLA due date updated',
+                                              ),
+                                        icon: const Icon(
+                                          Icons.save_outlined,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Save SLA'),
+                                      ),
+                                    ),
+                                  if (_isCurrentUserAdmin &&
+                                      _isCurrentUserAssignedHandler)
+                                    const SizedBox(width: 10),
+                                  if (_isCurrentUserAssignedHandler)
+                                    Expanded(
+                                      child: isResolved
+                                          ? Container(
+                                              height: 44,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.successSoft,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      AppRadii.pill,
+                                                    ),
+                                                border: Border.all(
+                                                  color: AppColors.success
+                                                      .withValues(alpha: 0.3),
+                                                ),
+                                              ),
+                                              child: const Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    Icons.check_circle,
+                                                    size: 16,
+                                                    color: AppColors.success,
+                                                  ),
+                                                  SizedBox(width: 6),
+                                                  Text(
+                                                    'Resolved',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: AppColors.success,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          : ElevatedButton.icon(
+                                              style: ElevatedButton.styleFrom(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 12,
+                                                    ),
+                                              ),
+                                              onPressed: _savingAdminAction
+                                                  ? null
+                                                  : _promptResolveWithRemark,
+                                              icon: const Icon(
+                                                Icons.check_circle_outline,
+                                                size: 16,
+                                              ),
+                                              label: const Text(
+                                                'Resolve',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                    ),
+                                ],
                               ),
                             ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  (_savingAdminAction ||
-                                      _selectedSlaDueAt == null)
-                                  ? null
-                                  : () => _submitStatusOrSla(
-                                      status: _grievance?.status ?? 'SUBMITTED',
-                                      successMessage: 'SLA due date updated',
-                                    ),
-                              icon: const Icon(Icons.save_outlined, size: 16),
-                              label: const Text('Save SLA'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: isResolved
-                                ? Container(
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.successSoft,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadii.pill,
-                                      ),
-                                      border: Border.all(
-                                        color: AppColors.success.withValues(
-                                          alpha: 0.3,
-                                        ),
-                                      ),
-                                    ),
-                                    child: const Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.check_circle,
-                                          size: 16,
-                                          color: AppColors.success,
-                                        ),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'Resolved',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.success,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                : ElevatedButton.icon(
-                                    onPressed: _savingAdminAction
-                                        ? null
-                                        : () => _submitStatusOrSla(
-                                            status: 'RESOLVED',
-                                            successMessage:
-                                                'Grievance marked as resolved',
-                                          ),
-                                    icon: const Icon(
-                                      Icons.check_circle_outline,
-                                      size: 16,
-                                    ),
-                                    label: const Text('Mark Resolved'),
+                            if (!_isCurrentUserAssignedHandler) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 15,
+                                    color: AppColors.textMuted,
                                   ),
-                          ),
-                        ],
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _isTicketAssigned
+                                          ? 'Only the assigned handler (${_grievance?.assignedToName ?? 'Assigned User'}) can resolve this grievance.'
+                                          : 'Assign a handler first to enable resolution.',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -1138,6 +1464,98 @@ class _MetaItem extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ResolveRemarkDialog extends StatefulWidget {
+  const _ResolveRemarkDialog();
+
+  @override
+  State<_ResolveRemarkDialog> createState() => _ResolveRemarkDialogState();
+}
+
+class _ResolveRemarkDialogState extends State<_ResolveRemarkDialog> {
+  final _controller = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.md),
+      ),
+      title: const Row(
+        children: [
+          Icon(Icons.verified_rounded, color: AppColors.stageResolved),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Resolve Grievance',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Please add a resolution remark before closing this ticket.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _controller,
+                minLines: 3,
+                maxLines: 5,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Remark *',
+                  hintText: 'Describe how this issue was resolved...',
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Remark is required to resolve this ticket.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.stageResolvedDot,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () {
+            if (!_formKey.currentState!.validate()) return;
+            Navigator.of(context).pop(_controller.text.trim());
+          },
+          icon: const Icon(Icons.check_rounded, size: 18),
+          label: const Text('Confirm & Resolve'),
+        ),
+      ],
     );
   }
 }

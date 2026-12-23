@@ -1,0 +1,14 @@
+  Important Backend Note                                                                                                    
+                                                                                                                            
+  On mobile, GET /api/v1/notifications?unreadOnly=true and /user/queue/notifications don't take a userId or role            
+  parameter—they rely on the backend scoping rows by the JWT's user ID. The client now blocks cross-user/cross-role leaks   
+  (stale WebSocket frames, account switching, recipientUserId/targetRole filtering, and hiding untargeted SLA alerts from   
+  employees). If you still see an employee's exact notification inside an admin's inbox after a fresh login, ask the backend
+  team to verify that GET /api/v1/notifications filters strictly by the authenticated JWT's recipient_user_id (and includes 
+  recipientUserId / targetRole in NotificationDto).   
+
+
+
+  keep in mind that thie tracker must be properly updated with all details when and where does the status have been changes
+  each statsu must have date mentioned and also add the remark also os by seeing teh tracker person can relate teh whole
+  think as i told u that the user or employee may be illitrate so he could undersatnd the think properly by seeing it . 

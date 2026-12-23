@@ -35,6 +35,30 @@ class AuthService {
     }
   }
 
+  Future<OtpVerifyResponse> refreshToken(String refreshToken) async {
+    try {
+      final response = await _client.dio.post<Map<String, dynamic>>(
+        '/auth/token/refresh',
+        data: {'refreshToken': refreshToken},
+      );
+      return OtpVerifyResponse.fromJson(response.data ?? const {});
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> logout(String? refreshToken) async {
+    if (refreshToken == null || refreshToken.isEmpty) return;
+    try {
+      await _client.dio.post<dynamic>(
+        '/auth/logout',
+        data: {'refreshToken': refreshToken},
+      );
+    } catch (_) {
+      // Best-effort server revoke; local session is always cleared.
+    }
+  }
+
   Future<AuthUser> getMe() async {
     try {
       final response = await _client.dio.get<Map<String, dynamic>>('/auth/me');

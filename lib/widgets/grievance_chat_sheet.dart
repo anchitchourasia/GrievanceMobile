@@ -431,7 +431,49 @@ class _GrievanceChatSheetState extends ConsumerState<GrievanceChatSheet> {
     );
   }
 
+  bool get _isClosed {
+    final s = _grievance.status.toUpperCase();
+    return s == 'RESOLVED' || s == 'CLOSED';
+  }
+
   Widget _buildInputBar(bool canSend) {
+    if (_isClosed) {
+      return Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: AppColors.stageResolvedSoft,
+          border: Border(top: BorderSide(color: AppColors.borderColor)),
+        ),
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 14,
+          bottom: MediaQuery.of(context).padding.bottom + 14,
+        ),
+        child: const Row(
+          children: [
+            Icon(
+              Icons.verified_rounded,
+              color: AppColors.stageResolved,
+              size: 20,
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'This grievance is resolved and closed. Please raise a new grievance if you need further assistance.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgSurface,

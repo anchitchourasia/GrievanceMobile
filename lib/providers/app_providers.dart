@@ -11,6 +11,7 @@ import '../services/grievance_service.dart';
 import '../services/notification_service.dart';
 import '../services/otp_auth_delegate.dart';
 import '../services/super_admin_service.dart';
+import '../services/websocket_service.dart';
 
 final sessionStorageProvider = Provider<SessionStorage>((ref) {
   return SecureSessionStorage();
@@ -52,6 +53,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(
     sessionStorage: storage,
     getLanguageCode: () => ref.read(localeProvider).languageCode,
+    onTokenRefreshed: (newToken, user) {
+      ref.read(webSocketServiceProvider).connect(user: user, token: newToken);
+    },
     onUnauthorized: () {
       ref.read(authStateProvider.notifier).forceLogout();
     },
@@ -83,6 +87,19 @@ final superAdminServiceProvider = Provider<SuperAdminService>((ref) {
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return NotificationService(ref.watch(apiClientProvider));
+});
+
+final webSocketServiceProvider = Provider<WebSocketService>((ref) {
+  final service = WebSocketService(
+    onConnected: () {
+      ref.read(unreadNotificationCountProvider.notifier).refresh();
+    },
+    onUnreadCount: (count) {
+      ref.read(unreadNotificationCountProvider.notifier).setCount(count);
+    },
+  );
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 class UnreadCountNotifier extends Notifier<int> {
@@ -149,24 +166,48 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> initializeSession() async {
     final storage = ref.read(sessionStorageProvider);
-    final expired = await storage.isTokenExpired();
-    if (expired) {
-      await storage.clearSession();
-      state = const AuthState(isInitialized: true);
-      return;
+    final accessExpired = await storage.isTokenExpired();
+    if (accessExpired) {
+      final refreshExpired = await storage.isRefreshTokenExpired();
+      if (refreshExpired) {
+        await storage.clearSession();
+        state = const AuthState(isInitialized: true);
+        return;
+      }
+      final newToken = await ref.read(apiClientProvider).refreshAccessToken();
+      if (newToken == null || newToken.isEmpty) {
+        final stillHasUser = await storage.readUser();
+        if (stillHasUser == null) {
+          state = const AuthState(isInitialized: true);
+          return;
+        }
+      }
     }
 
     final cachedUser = await storage.readUser();
+    final token = await storage.readToken();
     if (cachedUser != null) {
       state = AuthState(isInitialized: true, user: cachedUser);
+      if (token != null && token.isNotEmpty) {
+        ref
+            .read(webSocketServiceProvider)
+            .connect(user: cachedUser, token: token);
+      }
     }
 
     try {
       final freshUser = await ref.read(authServiceProvider).getMe();
       await storage.updateUser(freshUser);
       state = AuthState(isInitialized: true, user: freshUser);
+      final activeToken = await storage.readToken();
+      if (activeToken != null && activeToken.isNotEmpty) {
+        ref
+            .read(webSocketServiceProvider)
+            .connect(user: freshUser, token: activeToken);
+      }
     } on ApiException catch (e) {
       if (e.statusCode == 401 || e.statusCode == 403) {
+        ref.read(webSocketServiceProvider).disconnect();
         await storage.clearSession();
         state = const AuthState(isInitialized: true);
       } else {
@@ -183,23 +224,37 @@ class AuthNotifier extends Notifier<AuthState> {
       token: response.token,
       expiresInMinutes: response.expiresInMinutes,
       user: response.user,
+      refreshToken: response.refreshToken,
+      refreshExpiresInDays: response.refreshExpiresInDays,
     );
     state = AuthState(isInitialized: true, user: response.user);
+    ref
+        .read(webSocketServiceProvider)
+        .connect(user: response.user, token: response.token);
   }
 
   Future<AuthUser> verifyCurrentSession() async {
     final freshUser = await ref.read(authServiceProvider).getMe();
     await ref.read(sessionStorageProvider).updateUser(freshUser);
     state = state.copyWith(user: freshUser);
+    final token = await ref.read(sessionStorageProvider).readToken();
+    if (token != null && token.isNotEmpty) {
+      ref.read(webSocketServiceProvider).connect(user: freshUser, token: token);
+    }
     return freshUser;
   }
 
   Future<void> logout() async {
-    await ref.read(sessionStorageProvider).clearSession();
+    final storage = ref.read(sessionStorageProvider);
+    final refreshToken = await storage.readRefreshToken();
+    await ref.read(authServiceProvider).logout(refreshToken);
+    ref.read(webSocketServiceProvider).disconnect();
+    await storage.clearSession();
     state = const AuthState(isInitialized: true);
   }
 
   void forceLogout() {
+    ref.read(webSocketServiceProvider).disconnect();
     state = const AuthState(isInitialized: true);
   }
 }

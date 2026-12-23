@@ -82,7 +82,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Image.asset(
-                'assets/gms_app_icon.png',
+                'assets/heg logo.jpg',
                 width: 30,
                 height: 30,
                 fit: BoxFit.cover,
@@ -241,6 +241,94 @@ class _AppShellState extends ConsumerState<AppShell> {
         child: widget.body,
       ),
       floatingActionButton: widget.floatingActionButton,
+      bottomNavigationBar: user?.role == UserRole.employee
+          ? _EmployeeBottomNav(unreadCount: unreadCount)
+          : null,
+    );
+  }
+}
+
+class _EmployeeBottomNav extends StatelessWidget {
+  const _EmployeeBottomNav({required this.unreadCount});
+
+  final int unreadCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).matchedLocation;
+    final isHindi = Localizations.localeOf(context).languageCode == 'hi';
+
+    final int selectedIndex;
+    if (location.startsWith('/notifications')) {
+      selectedIndex = 2;
+    } else if (location.startsWith('/grievances') ||
+        location.startsWith('/employee/grievances')) {
+      selectedIndex = 1;
+    } else {
+      selectedIndex = 0;
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.bgSurface,
+        border: Border(top: BorderSide(color: AppColors.borderColor)),
+      ),
+      child: NavigationBar(
+        height: 70,
+        backgroundColor: AppColors.bgSurface,
+        indicatorColor: AppColors.frostMist,
+        selectedIndex: selectedIndex,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (idx) {
+          switch (idx) {
+            case 0:
+              context.go('/employee');
+            case 1:
+              context.go('/grievances');
+            case 2:
+              context.go('/notifications');
+          }
+        },
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined, size: 26),
+            selectedIcon: const Icon(
+              Icons.home_rounded,
+              size: 26,
+              color: AppColors.abyssNavy,
+            ),
+            label: isHindi ? 'होम' : 'Home',
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.track_changes_outlined, size: 26),
+            selectedIcon: const Icon(
+              Icons.track_changes_rounded,
+              size: 26,
+              color: AppColors.cobaltBlue,
+            ),
+            label: isHindi ? 'ट्रैक करें' : 'Track',
+          ),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+              backgroundColor: AppColors.stageOverdue,
+              child: const Icon(Icons.notifications_outlined, size: 26),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+              backgroundColor: AppColors.stageOverdue,
+              child: const Icon(
+                Icons.notifications_rounded,
+                size: 26,
+                color: AppColors.abyssNavy,
+              ),
+            ),
+            label: isHindi ? 'अपडेट' : 'Updates',
+          ),
+        ],
+      ),
     );
   }
 }

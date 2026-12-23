@@ -239,16 +239,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     );
   }
 
-  void _showHelp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Enter the 6-digit OTP sent to your number. Contact HR support if you need help.',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isOverlayVisible =
@@ -269,14 +259,14 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 child: SafeArea(
                   child: Column(
                     children: [
-                      // Top bar: back chevron + Help?
+                      // Top bar: back chevron
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 4,
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          mainAxisAlignment: MainAxisAlignment.start,
                           children: [
                             IconButton(
                               onPressed: isOverlayVisible
@@ -287,17 +277,6 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                                 Icons.chevron_left_rounded,
                                 size: 30,
                                 color: OtpDarkColors.textPrimary,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: isOverlayVisible ? null : _showHelp,
-                              child: const Text(
-                                'Help?',
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: OtpDarkColors.textSecondary,
-                                ),
                               ),
                             ),
                           ],

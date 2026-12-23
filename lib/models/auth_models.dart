@@ -96,11 +96,15 @@ class OtpVerifyResponse {
     required this.tokenType,
     required this.expiresInMinutes,
     required this.user,
+    this.refreshToken,
+    this.refreshExpiresInDays,
   });
 
   final String token;
   final String tokenType;
   final int expiresInMinutes;
+  final String? refreshToken;
+  final int? refreshExpiresInDays;
   final AuthUser user;
 
   factory OtpVerifyResponse.fromJson(Map<String, dynamic> json) {
@@ -108,6 +112,8 @@ class OtpVerifyResponse {
       token: json['token']?.toString() ?? '',
       tokenType: json['tokenType']?.toString() ?? 'Bearer',
       expiresInMinutes: (json['expiresInMinutes'] as num?)?.toInt() ?? 60,
+      refreshToken: json['refreshToken']?.toString(),
+      refreshExpiresInDays: (json['refreshExpiresInDays'] as num?)?.toInt(),
       user: AuthUser.fromJson(json['user'] as Map<String, dynamic>),
     );
   }

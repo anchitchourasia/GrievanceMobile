@@ -60,7 +60,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopListening => 'Stop';
 
   @override
-  String get introBadge => 'WORKPLACE GRIEVANCE PORTAL';
+  String get introBadge => 'HEG Grievance Portal';
 
   @override
   String get introHeadline => 'Your voice,\nheard safely.';

@@ -1,3 +1,5 @@
+import 'auth_models.dart';
+
 enum NotificationType {
   grievanceSubmitted('GRIEVANCE_SUBMITTED', 'Grievance Submitted'),
   grievanceAssigned('GRIEVANCE_ASSIGNED', 'Grievance Assigned'),
@@ -29,6 +31,8 @@ class AppNotification {
     this.grievanceId,
     this.ticketNumber,
     this.createdAt,
+    this.recipientUserId,
+    this.targetRole,
   });
 
   final int id;
@@ -39,6 +43,31 @@ class AppNotification {
   final int? grievanceId;
   final String? ticketNumber;
   final String? createdAt;
+  final int? recipientUserId;
+  final String? targetRole;
+
+  /// Ensures notifications are only shown to the intended user/role.
+  bool isVisibleFor(AuthUser user) {
+    if (recipientUserId != null && recipientUserId != user.id) {
+      return false;
+    }
+    if (targetRole != null &&
+        targetRole!.isNotEmpty &&
+        targetRole!.toUpperCase() != user.role.apiValue) {
+      return false;
+    }
+    // Defensive role guard when backend omits recipientUserId/targetRole:
+    // Employees should not receive admin-only queue alerts.
+    if (recipientUserId == null &&
+        targetRole == null &&
+        user.role == UserRole.employee) {
+      if (type == NotificationType.slaWarning ||
+          type == NotificationType.slaOverdue) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   AppNotification copyWith({bool? isRead}) {
     return AppNotification(
@@ -50,19 +79,30 @@ class AppNotification {
       grievanceId: grievanceId,
       ticketNumber: ticketNumber,
       createdAt: createdAt,
+      recipientUserId: recipientUserId,
+      targetRole: targetRole,
     );
   }
 
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: (json['id'] as num?)?.toInt() ?? 0,
-      type: NotificationType.fromString(json['type']?.toString()),
+      type: NotificationType.fromString(
+        json['eventType']?.toString() ?? json['type']?.toString(),
+      ),
       title: json['title']?.toString() ?? '',
       message: json['message']?.toString() ?? '',
       isRead: json['isRead'] as bool? ?? json['read'] as bool? ?? false,
       grievanceId: (json['grievanceId'] as num?)?.toInt(),
       ticketNumber: json['ticketNumber']?.toString(),
       createdAt: json['createdAt']?.toString(),
+      recipientUserId:
+          (json['recipientUserId'] as num?)?.toInt() ??
+          (json['userId'] as num?)?.toInt(),
+      targetRole:
+          json['targetRole']?.toString() ??
+          json['recipientRole']?.toString() ??
+          json['role']?.toString(),
     );
   }
 }

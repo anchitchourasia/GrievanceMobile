@@ -203,7 +203,7 @@ abstract class AppLocalizations {
   /// No description provided for @introBadge.
   ///
   /// In en, this message translates to:
-  /// **'WORKPLACE GRIEVANCE PORTAL'**
+  /// **'HEG Grievance Portal'**
   String get introBadge;
 
   /// No description provided for @introHeadline.

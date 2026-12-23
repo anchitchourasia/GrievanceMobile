@@ -47,6 +47,24 @@ class AppColors {
   static const Color successBorder = Color(0xFF99F6E4);
   static const Color successSoft = Color(0xFFF0FDFA);
 
+  // Catchy Order-Tracking Stage Colors (distinct, elderly-friendly contrast)
+  static const Color stageReceived = Color(0xFF4F46E5); // Indigo
+  static const Color stageReceivedSoft = Color(0xFFEEF2FF);
+  static const Color stageReview = Color(
+    0xFFD97706,
+  ); // Vibrant Amber (readable text)
+  static const Color stageReviewDot = Color(0xFFF59E0B);
+  static const Color stageReviewSoft = Color(0xFFFFFBEB);
+  static const Color stageProgress = Color(0xFF1579E6); // Cobalt Blue
+  static const Color stageProgressSoft = Color(0xFFEAF6FF);
+  static const Color stageResolved = Color(
+    0xFF059669,
+  ); // Emerald Green (readable text)
+  static const Color stageResolvedDot = Color(0xFF10B981);
+  static const Color stageResolvedSoft = Color(0xFFECFDF5);
+  static const Color stageOverdue = Color(0xFFDC2626); // Coral Red
+  static const Color stageOverdueSoft = Color(0xFFFEF2F2);
+
   static const Color warning = Color(0xFFB45309);
   static const Color warningSoft = Color(0xFFFFFBEB);
 

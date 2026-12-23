@@ -60,7 +60,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stopListening => 'रोकें';
 
   @override
-  String get introBadge => 'कार्यस्थल शिकायत पोर्टल';
+  String get introBadge => 'HEG शिकायत पोर्टल';
 
   @override
   String get introHeadline => 'आपकी आवाज़,\nसुरक्षित रूप से सुनी जाती है।';

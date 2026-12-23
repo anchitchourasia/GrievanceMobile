@@ -139,16 +139,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _phoneController.selection = TextSelection.collapsed(offset: mobile.length);
   }
 
-  void _showHelp() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Enter your registered mobile number to receive a 6-digit OTP.',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isSending = _flowState == OtpFlowState.sending;
@@ -214,7 +204,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         padding: EdgeInsets.only(bottom: viewInsetsBottom),
                         child: Column(
                           children: [
-                            // Top bar: Hero brand mark + Help?
+                            // Top bar: Hero brand mark + language toggle
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: OtpDarkSpacing.horizontalPadding,
@@ -231,26 +221,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       child: GmsBrandMark(label: 'HEG · GMS'),
                                     ),
                                   ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const LanguageTogglePill(
-                                        darkSurface: true,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      TextButton(
-                                        onPressed: isSending ? null : _showHelp,
-                                        child: const Text(
-                                          'Help?',
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppColors.silverGray,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                  const LanguageTogglePill(darkSurface: true),
                                 ],
                               ),
                             ),

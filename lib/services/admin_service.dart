@@ -49,14 +49,19 @@ class AdminService {
     required int grievanceId,
     required int departmentId,
     required int assignedToUserId,
+    String? reassignmentReason,
   }) async {
     try {
+      final data = <String, dynamic>{
+        'departmentId': departmentId,
+        'assignedToUserId': assignedToUserId,
+      };
+      if (reassignmentReason != null && reassignmentReason.trim().isNotEmpty) {
+        data['reassignmentReason'] = reassignmentReason.trim();
+      }
       await _client.dio.patch<dynamic>(
         '/admin/grievances/$grievanceId/assign',
-        data: {
-          'departmentId': departmentId,
-          'assignedToUserId': assignedToUserId,
-        },
+        data: data,
       );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
@@ -67,11 +72,15 @@ class AdminService {
     required int grievanceId,
     required String status,
     String? slaDueAt,
+    String? resolutionNote,
   }) async {
     try {
       final data = <String, dynamic>{'status': status};
       if (slaDueAt != null && slaDueAt.isNotEmpty) {
         data['slaDueAt'] = slaDueAt;
+      }
+      if (resolutionNote != null && resolutionNote.trim().isNotEmpty) {
+        data['resolutionNote'] = resolutionNote.trim();
       }
       await _client.dio.patch<dynamic>(
         '/admin/grievances/$grievanceId/status',
@@ -151,6 +160,47 @@ class AdminService {
       await _client.dio.patch<dynamic>(
         '/admin/categories/$id/status',
         data: {'isActive': isActive},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<List<ManagedUser>> getCategoryHandlers(int categoryId) async {
+    try {
+      final response = await _client.dio.get<List<dynamic>>(
+        '/admin/categories/$categoryId/handlers',
+      );
+      return (response.data ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ManagedUser.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> addCategoryHandler({
+    required int categoryId,
+    required int userId,
+  }) async {
+    try {
+      await _client.dio.post<dynamic>(
+        '/admin/categories/$categoryId/handlers',
+        data: {'userId': userId},
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> removeCategoryHandler({
+    required int categoryId,
+    required int userId,
+  }) async {
+    try {
+      await _client.dio.delete<dynamic>(
+        '/admin/categories/$categoryId/handlers/$userId',
       );
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);

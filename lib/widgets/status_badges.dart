@@ -92,32 +92,35 @@ Widget buildGrievanceStatusBadge(String status) {
     case 'CLOSED':
       return StatusPill(
         label: status.toUpperCase(),
-        foreground: AppColors.success,
-        background: AppColors.successSoft,
-        borderColor: AppColors.successBorder,
-        icon: Icons.check_circle_outline,
+        foreground: AppColors.stageResolved,
+        background: AppColors.stageResolvedSoft,
+        borderColor: AppColors.stageResolvedDot.withValues(alpha: 0.45),
+        icon: Icons.verified_rounded,
       );
     case 'IN_PROGRESS':
-      return const StatusPill(
+      return StatusPill(
         label: 'IN PROGRESS',
-        foreground: AppColors.primary,
-        background: AppColors.primarySoft,
-        icon: Icons.autorenew,
+        foreground: AppColors.stageProgress,
+        background: AppColors.stageProgressSoft,
+        borderColor: AppColors.stageProgress.withValues(alpha: 0.4),
+        icon: Icons.engineering_rounded,
       );
     case 'IN_REVIEW':
-      return const StatusPill(
+      return StatusPill(
         label: 'IN REVIEW',
-        foreground: AppColors.warning,
-        background: AppColors.warningSoft,
-        icon: Icons.visibility_outlined,
+        foreground: AppColors.stageReview,
+        background: AppColors.stageReviewSoft,
+        borderColor: AppColors.stageReviewDot.withValues(alpha: 0.45),
+        icon: Icons.visibility_rounded,
       );
     case 'SUBMITTED':
     default:
-      return const StatusPill(
-        label: 'SUBMITTED',
-        foreground: AppColors.textSecondary,
-        background: AppColors.bgSubtle,
-        icon: Icons.inbox_outlined,
+      return StatusPill(
+        label: 'RECEIVED',
+        foreground: AppColors.stageReceived,
+        background: AppColors.stageReceivedSoft,
+        borderColor: AppColors.stageReceived.withValues(alpha: 0.35),
+        icon: Icons.mark_email_read_rounded,
       );
   }
 }

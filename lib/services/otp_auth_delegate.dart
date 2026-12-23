@@ -87,6 +87,12 @@ class GmsOtpAuthDelegate extends OtpAuthDelegate {
   Future<String?> sendCode({required String phoneNumber}) async {
     try {
       final identifier = normalizeIdentifier(phoneNumber);
+      if (!identifier.contains('@')) {
+        final digitsOnly = identifier.replaceAll(RegExp(r'\D'), '');
+        if (digitsOnly.length != 10) {
+          return 'Please enter a valid 10-digit mobile number.';
+        }
+      }
       _lastRequestResponse = await _authService.requestOtp(identifier);
       return null;
     } on ApiException catch (e) {

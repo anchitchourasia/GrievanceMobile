@@ -368,3 +368,70 @@ Result: 3 passed, 1 failed.
 - Replaced Olive Luxe with the unified **Glacier Blue** palette (`#0A1F44`, `#0D3E7C`, `#1579E6`, `#5BAFF9`, `#B9DEFF`, `#EAF6FF`) and cool emerald-teal semantic success (`#0F766E` / `#14B8A6` / `#99F6E4` / `#F0FDFA`) in `lib/core/theme/app_theme.dart`.
 - Added `AppGradients` (`lightPageBackground`, `darkHeroCard`, `darkAuthBackground`) and wired background gradients into `AppShell`, `OtpDarkTheme`, `IntroSilk`, `EmployeeDashboardScreen`, and `AssignmentConfirmationScreen`.
 - Updated `UI_AND_COLOR_GUIDE.md`.
+
+### 10.10 Real-Time WebSocket (STOMP) Push Notifications
+- Added `stomp_dart_client` (`^3.0.1`) to `pubspec.yaml` and `AppConfig.wsUrl` (`ws://<host>:8040/ws` / `wss://.../ws`) in `lib/core/config/app_config.dart`.
+- Updated `AppNotification.fromJson` to parse `eventType` (with fallback to `type`) matching the backend `NotificationDto`.
+- Created `lib/services/websocket_service.dart` with `Authorization: Bearer <JWT>` STOMP connect header (no query token), 10s incoming/outgoing heartbeats, server-push-only subscriptions (`/user/queue/notifications`, `/user/queue/unread-count`, and admin-only `/topic/companies.<companyId>.dashboard`), and `2s → 5s → 10s` reconnect backoff.
+- Wired `webSocketServiceProvider` lifecycle into `AuthNotifier` (connect on init/login/refresh, disconnect on logout, refresh unread count & views on every `onConnect`).
+- Subscribed `NotificationsScreen` (with `id`-based deduplication + reconnect sync) and `AdminDashboardScreen` (live refresh on dashboard ping + reconnect sync).
+
+### 10.11 Post-Login UI & Order-Tracking Redesign (Login Flow Untouched)
+- Added catchy 4-stage status palette (`stageReceived` `#4F46E5`, `stageReview` `#F59E0B`, `stageProgress` `#1579E6`, `stageResolved` `#10B981`, `stageOverdue` `#DC2626`) in `lib/core/theme/app_theme.dart` and updated `status_badges.dart`.
+- Created `lib/widgets/grievance_progress_tracker.dart` (`GrievanceProgressTracker.compact` + `GrievanceVerticalTimeline` with subtle active pulse and Hindi/English copy).
+- Added 3-tab Employee bottom navigation bar (**Home / Track / Updates**) in `AppShell`, Live Tracking Spotlight + catchy KPIs on `EmployeeDashboardScreen`, compact progress bars on `GrievanceCard`, vertical timeline on `GrievanceDetailScreen`, and converted `SubmitGrievanceScreen` into a 3-step guided wizard.
+- Full redesign details documented in `REDESIGN_LOG.md`.
+
+### 10.12 Assigned Tickets Locked as Read-Only
+- Updated `GrievanceDetailScreen` (`lib/screens/grievance_detail_screen.dart`) with `_isTicketReadOnly` (`_isTicketAssigned || status == 'CLOSED' || status == 'RESOLVED'`).
+- Once a ticket is assigned, `Admin Controls` displays a locked **Closed · Read-Only** summary card (Assigned To, Department, SLA Due) with no reassignment, SLA edit, or status-change buttons, and `_assignTicket()` guards against mutations.
+- Shortened the unassigned action button label to `Resolve` (`maxLines: 1`) so it fits cleanly beside `Save SLA` without wrapping.
+
+### 10.13 Unified Role-Aware `GrievancesListScreen` (`/grievances`)
+- Replaced separate employee/admin list views with **one shared, role-aware screen**: `lib/screens/grievances_list_screen.dart` (`/grievances?filter=...`).
+- Removed the duplicate `lib/screens/employee_grievances_screen.dart` (kept `/employee/grievances` redirecting to `/grievances` for backwards compatibility).
+- Streamlined `AdminDashboardScreen` (`/admin`) into a clean 7-KPI dashboard matching `EmployeeDashboardScreen`—tapping any KPI or the Queue card opens the shared `/grievances?filter=...` screen with live WebSocket refresh.
+
+### 10.14 Role- & User-Scoped Notification Guards
+- Added optional `recipientUserId` & `targetRole` parsing and `isVisibleFor(AuthUser user)` in `lib/models/notification_models.dart` (also hides untargeted `SLA_WARNING`/`SLA_OVERDUE` alerts from employees).
+- Guarded `WebSocketService` callbacks (`/user/queue/notifications`, `/user/queue/unread-count`) against stale frames after disconnect or account switch.
+- Updated `NotificationsScreen` to discard stale in-flight REST responses, wipe and reload immediately on account switch (`user?.id` change), and filter displayed notifications with `isVisibleFor(user)`.
+- Added unit test `AppNotification enforces role and recipient scoping` in `test/widget_test.dart`.
+
+### 10.15 Split Assignment Lock vs. Resolution Lock
+- Updated `GrievanceDetailScreen` (`lib/screens/grievance_detail_screen.dart`) so assigning a ticket locks only the **Assign Ticket** section (read-only `Assigned To` & `Department` + `Locked` badge), while keeping **SLA & Resolution** (`Save SLA` and **`Resolve`**) active for open tickets.
+- The entire **Admin Controls** card locks to **`Closed · Read-Only`** once status becomes `RESOLVED` or `CLOSED`.
+
+### 10.16 VPMS Auto-Verify Login Error Handling (`404` & `409` + 10-Digit Check)
+- Updated `ApiException.fromDioException` in `lib/core/network/api_client.dart` to pass through the backend's `message` field directly for both `404` and `409` during OTP auth flows (with matching fallback messages if absent).
+- Added a clean 10-digit mobile validation check (while still allowing email addresses) in `GmsOtpAuthDelegate.sendCode` (`lib/services/otp_auth_delegate.dart`).
+- Added unit test `ApiException preserves backend message for OTP 404 and 409` in `test/widget_test.dart`.
+
+### 10.17 Mandatory Resolution Remark Popup
+- Tapping **Resolve** in `GrievanceDetailScreen` (`lib/screens/grievance_detail_screen.dart`) now opens a mandatory **Resolve Grievance** dialog requiring a non-empty remark.
+- On confirmation, the remark is saved as a public reply (`Resolution Remark: ...`) via `addReply(...)` and the status is updated to `RESOLVED` via `updateGrievanceStatus(...)`.
+
+### 10.18 Detailed Vertical Tracker (Dates, Officer/Dept & Public Remarks)
+- Upgraded `GrievanceVerticalTimeline` (`lib/widgets/grievance_progress_tracker.dart`) so every stage displays crisp **date/time chips**, **department/officer chips**, and a highlighted **remark card** (including the stripped `Resolution Remark` on **Resolved** and the latest public update on **Working On It**).
+- Strictly excludes internal admin notes (`isInternalNote == true`) from the tracker.
+- Added widget test `GrievanceVerticalTimeline displays dates, actors, and remark` in `test/widget_test.dart`.
+
+### 10.19 Restrict Assignee Dropdown to Admin / Super Admin Only
+- Fixed `GrievanceDetailScreen` (`lib/screens/grievance_detail_screen.dart`) so the **Assignee** dropdown filters out `EMPLOYEE` accounts and only lists active `ADMIN` and `SUPER_ADMIN` users.
+
+### 10.20 Backend Workflow Updates (6-Point Rollout)
+1. **Refresh Tokens & Persistent Session**: Added `refreshToken` & `refreshExpiresInDays` to `OtpVerifyResponse`, secure storage keys (`gms_auth_refresh_token`, `gms_auth_refresh_expires_at`), single-flight silent refresh in `ApiClient` (proactive + 401 retry), WebSocket reconnect via `onTokenRefreshed`, and `POST /api/v1/auth/logout` revocation on logout.
+2. **Resolved/Closed Grievances Locked**: Updated `GrievanceChatSheet` to replace the reply input bar with the closed notice when `RESOLVED`/`CLOSED`, and aligned the read-only message on `GrievanceDetailScreen`.
+3. **Mandatory `resolutionNote` on Resolve**: Updated `AdminService.updateGrievanceStatus(...)` and `GrievanceDetailScreen._promptResolveWithRemark()` to send `resolutionNote` directly in `PATCH /api/v1/admin/grievances/{id}/status` (removed the duplicate separate `addReply` call).
+4. **Category-Specific Handlers**: Added `getCategoryHandlers`, `addCategoryHandler`, and `removeCategoryHandler` in `AdminService`, and populated the Assign/Reassign dropdown on `GrievanceDetailScreen` from `GET /api/v1/admin/categories/{categoryId}/handlers` when `categoryId` is present.
+5. **Reassign Handler with Reason**: Added optional `reassignmentReason` to `AdminService.assignGrievance(...)` and enabled an inline **Reassign** form (hidden once `RESOLVED`/`CLOSED`) on `GrievanceDetailScreen`.
+6. **HR-Only Notifications**: Server-side change; existing client scoping preserved.
+
+### 10.21 Restrict SLA & Resolution Controls to Assigned Handler Only
+- Added `_isCurrentUserAssignedHandler` check (`grievance.assignedToUserId == currentUser.id`) in `GrievanceDetailScreen` (`lib/screens/grievance_detail_screen.dart`).
+- Hid the **SLA & Resolution** card (**SLA Deadline**, **Save SLA**, **Resolve**) for all non-assigned users (showing a read-only lock notice instead) and guarded `_promptResolveWithRemark()` and `_submitStatusOrSla()` against unauthorized calls.
+
+### 10.22 Split SLA & Resolve Authorization
+- **SLA Deadline & Save SLA**: Authorized for `ADMIN` / `SUPER_ADMIN` (`_isCurrentUserAdmin`).
+- **Resolve**: Authorized **only** for the assigned handler (`grievance.assignedToUserId == currentUser.id`, `_isCurrentUserAssignedHandler`).
+- Non-assigned admins can update SLA and see a lock note explaining only the assigned handler can resolve.

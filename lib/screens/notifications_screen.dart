@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,14 +28,51 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _loading = true;
   bool _markingAll = false;
   String? _error;
+  StreamSubscription<AppNotification>? _notifSub;
+  StreamSubscription<void>? _syncSub;
+  int? _activeUserId;
 
   @override
   void initState() {
     super.initState();
+    _activeUserId = ref.read(authStateProvider).user?.id;
     _loadNotifications();
+    final ws = ref.read(webSocketServiceProvider);
+    _notifSub = ws.notificationsStream.listen(_onIncomingNotification);
+    _syncSub = ws.reconnectSyncStream.listen((_) {
+      if (mounted) _loadNotifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    _syncSub?.cancel();
+    super.dispose();
+  }
+
+  void _onIncomingNotification(AppNotification incoming) {
+    final user = ref.read(authStateProvider).user;
+    if (!mounted || user == null || incoming.isRead) return;
+    if (!incoming.isVisibleFor(user)) return;
+    // Deduplicate by notification id so live push + REST fetch never duplicate.
+    if (_notifications.any((n) => n.id == incoming.id)) return;
+    setState(() {
+      _notifications = [incoming, ..._notifications];
+    });
   }
 
   Future<void> _loadNotifications() async {
+    final requestUser = ref.read(authStateProvider).user;
+    if (requestUser == null) {
+      if (mounted) {
+        setState(() {
+          _notifications = const [];
+          _loading = false;
+        });
+      }
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -42,8 +81,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       final list = await ref
           .read(notificationServiceProvider)
           .getNotifications(unreadOnly: true);
-      if (!mounted) return;
-      setState(() => _notifications = list);
+      final currentUser = ref.read(authStateProvider).user;
+      if (!mounted || currentUser == null || currentUser.id != requestUser.id) {
+        return;
+      }
+      final scoped = list.where((n) => n.isVisibleFor(currentUser)).toList();
+      setState(() => _notifications = scoped);
       ref.read(unreadNotificationCountProvider.notifier).refresh();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -139,6 +182,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = ref.watch(authStateProvider).user?.id;
+    if (currentUserId != _activeUserId) {
+      _activeUserId = currentUserId;
+      _notifications = const [];
+      Future.microtask(_loadNotifications);
+    }
     final unreadLocal = _notifications.where((n) => !n.isRead).length;
 
     final l10n = AppLocalizations.of(context);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +10,8 @@ import '../models/auth_models.dart';
 import '../providers/app_providers.dart';
 
 /// Final "You're verified" screen after the padlock/check success animation.
-class VerifiedScreen extends ConsumerWidget {
+/// Automatically navigates into the portal shortly after displaying confirmation.
+class VerifiedScreen extends ConsumerStatefulWidget {
   const VerifiedScreen({
     super.key,
     required this.phoneNumber,
@@ -20,21 +23,43 @@ class VerifiedScreen extends ConsumerWidget {
   final VoidCallback onStartOver;
   final OtpVerifyResponse? verifyResponse;
 
-  Future<void> _handlePrimaryAction(BuildContext context, WidgetRef ref) async {
-    final res = verifyResponse;
-    if (res != null) {
-      await ref.read(authStateProvider.notifier).setAuthenticatedSession(res);
-      if (!context.mounted) return;
-      context.go(res.user.role.homeRoute);
-      return;
-    }
-    onStartOver();
+  @override
+  ConsumerState<VerifiedScreen> createState() => _VerifiedScreenState();
+}
+
+class _VerifiedScreenState extends ConsumerState<VerifiedScreen> {
+  static const Duration _autoRedirectDelay = Duration(milliseconds: 1200);
+  Timer? _redirectTimer;
+  bool _navigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _redirectTimer = Timer(_autoRedirectDelay, _proceedToPortal);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isRealSession = verifyResponse != null;
+  void dispose() {
+    _redirectTimer?.cancel();
+    super.dispose();
+  }
 
+  Future<void> _proceedToPortal() async {
+    if (_navigated || !mounted) return;
+    _navigated = true;
+
+    final res = widget.verifyResponse;
+    if (res != null) {
+      await ref.read(authStateProvider.notifier).setAuthenticatedSession(res);
+      if (!mounted) return;
+      context.go(res.user.role.homeRoute);
+      return;
+    }
+    widget.onStartOver();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Theme(
       data: OtpDarkTheme.themeData,
       child: PopScope(
@@ -51,7 +76,7 @@ class VerifiedScreen extends ConsumerWidget {
                 child: Column(
                   children: [
                     const Spacer(flex: 3),
-                    // Layered check circles: translucent mustard outer + bright yellow inner
+                    // Layered check circles: translucent outer + bright inner
                     SizedBox(
                       width: 112,
                       height: 112,
@@ -108,7 +133,7 @@ class VerifiedScreen extends ConsumerWidget {
                     Text(
                       AppLocalizations.of(
                         context,
-                      ).verifiedSubtitle(phoneNumber),
+                      ).verifiedSubtitle(widget.phoneNumber),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 14,
@@ -117,39 +142,7 @@ class VerifiedScreen extends ConsumerWidget {
                         height: 1.45,
                       ),
                     ),
-                    const Spacer(flex: 5),
-                    SizedBox(
-                      width: double.infinity,
-                      height: OtpDarkSpacing.buttonHeight,
-                      child: ElevatedButton(
-                        onPressed: () => _handlePrimaryAction(context, ref),
-                        style: ButtonStyle(
-                          backgroundColor: WidgetStateProperty.resolveWith((
-                            states,
-                          ) {
-                            if (states.contains(WidgetState.pressed)) {
-                              return OtpDarkColors.buttonGoldPressed;
-                            }
-                            return OtpDarkColors.buttonGold;
-                          }),
-                          foregroundColor: WidgetStateProperty.all(
-                            OtpDarkColors.textDark,
-                          ),
-                          elevation: WidgetStateProperty.all(0),
-                          shape: WidgetStateProperty.all(const StadiumBorder()),
-                        ),
-                        child: Text(
-                          isRealSession
-                              ? 'Continue to Portal'
-                              : AppLocalizations.of(context).startOver,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
+                    const Spacer(flex: 4),
                   ],
                 ),
               ),

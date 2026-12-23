@@ -1,23 +1,25 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../core/theme/otp_dark_theme.dart';
 
-/// Split-disc GMS brand mark inspired by `E:\GS\login_app`'s `BrandMark`.
-/// The two halves slide together along the S-curve and reveal the wordmark.
+/// Animated HEG brand mark using the official `assets/heg logo.jpg`.
+/// The logo splits along a smooth S-curve whose two halves glide together as
+/// [join] progresses (0→1), then reveals the wordmark as [word] unfolds (0→1).
 class GmsBrandMark extends StatelessWidget {
   const GmsBrandMark({
     super.key,
     this.join = kAlwaysCompleteAnimation,
     this.word = kAlwaysCompleteAnimation,
-    this.label = 'GMS',
+    this.label = 'HEG · GMS',
   });
 
-  static const double discSize = 32.0;
+  static const double markSize = 34.0;
+  static const String assetPath = 'assets/heg logo.jpg';
 
-  /// 0→1 as the two halves of the disc slide together.
+  /// 0→1 as the two halves of the logo slide together.
   final Animation<double> join;
 
-  /// 0→1 as the wordmark unfolds beside the disc.
+  /// 0→1 as the wordmark unfolds beside the logo.
   final Animation<double> word;
 
   final String label;
@@ -30,9 +32,51 @@ class GmsBrandMark extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CustomPaint(
-            size: const Size.square(discSize),
-            painter: _GmsMarkPainter(join),
+          AnimatedBuilder(
+            animation: join,
+            builder: (context, _) {
+              final p = join.value.clamp(0.0, 1.0);
+              if (p <= 0.0) {
+                return const SizedBox.square(dimension: markSize);
+              }
+              if (p >= 0.999) {
+                return _buildLogoBox(markSize);
+              }
+
+              final awayUpper = (1 - p) * markSize * 1.45;
+              final awayLower = -(1 - p) * markSize * 1.45;
+
+              return SizedBox.square(
+                dimension: markSize,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Upper half sliding in from upper-right
+                    Transform.translate(
+                      offset: Offset(awayUpper, -awayUpper * 0.42),
+                      child: Opacity(
+                        opacity: p,
+                        child: ClipPath(
+                          clipper: const _SCurveHalfClipper(upper: true),
+                          child: _buildLogoBox(markSize),
+                        ),
+                      ),
+                    ),
+                    // Lower half sliding in from lower-left
+                    Transform.translate(
+                      offset: Offset(awayLower, -awayLower * 0.42),
+                      child: Opacity(
+                        opacity: p,
+                        child: ClipPath(
+                          clipper: const _SCurveHalfClipper(upper: false),
+                          child: _buildLogoBox(markSize),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           ClipRect(
             child: SizeTransition(
@@ -61,55 +105,59 @@ class GmsBrandMark extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildLogoBox(double size) {
+    final radius = BorderRadius.circular(size * 0.24);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Image.asset(
+          assetPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    );
+  }
 }
 
-class _GmsMarkPainter extends CustomPainter {
-  _GmsMarkPainter(this.join) : super(repaint: join);
+class _SCurveHalfClipper extends CustomClipper<Path> {
+  const _SCurveHalfClipper({required this.upper});
 
-  final Animation<double> join;
+  final bool upper;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final p = join.value.clamp(0.0, 1.0);
-    if (p == 0) return;
-
-    final disc = Path()..addOval(Offset.zero & size);
+  Path getClip(Size size) {
     final w = size.width;
-    final mid = size.height / 2;
-    const gap = 1.4;
+    final h = size.height;
+    final mid = h / 2;
+    const overlap = 0.4; // subtle overlap avoids hairline flicker mid-animation
+    final y = upper ? mid + overlap : mid - overlap;
+    final far = upper ? -h : 2 * h;
 
-    Path half({required bool upper}) {
-      final y = upper ? mid - gap : mid + gap;
-      final far = upper ? -w : 2 * w;
-      return Path()
-        ..moveTo(0, y + w * 0.16)
-        ..cubicTo(w * 0.5, y + w * 0.30, w * 0.5, y - w * 0.30, w, y - w * 0.16)
-        ..lineTo(w, far)
-        ..lineTo(0, far)
-        ..close();
-    }
-
-    void draw({required bool upper, required Paint paint}) {
-      final away = (1 - p) * w * 1.5 * (upper ? 1 : -1);
-      canvas.save();
-      canvas.translate(away, -away * 0.42);
-      canvas.drawPath(
-        Path.combine(PathOperation.intersect, disc, half(upper: upper)),
-        paint..color = paint.color.withValues(alpha: p),
-      );
-      canvas.restore();
-    }
-
-    draw(upper: true, paint: Paint()..color = OtpDarkColors.textPrimary);
-    draw(
-      upper: false,
-      paint: Paint()
-        ..shader = const LinearGradient(
-          colors: [OtpDarkColors.accentYellow, OtpDarkColors.textPrimary],
-        ).createShader(Offset.zero & size),
-    );
+    return Path()
+      ..moveTo(0, y + w * 0.16)
+      ..cubicTo(w * 0.5, y + w * 0.30, w * 0.5, y - w * 0.30, w, y - w * 0.16)
+      ..lineTo(w, far)
+      ..lineTo(0, far)
+      ..close();
   }
 
   @override
-  bool shouldRepaint(_GmsMarkPainter old) => old.join != join;
+  bool shouldReclip(_SCurveHalfClipper oldClipper) => oldClipper.upper != upper;
 }

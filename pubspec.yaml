@@ -72,7 +72,7 @@ flutter:
   generate: true
 
   assets:
-    - assets/gms_app_icon.png
+    - assets/heg logo.jpg
     - assets/GMS_LOGO.png
 
   # To add assets to your application, add an assets section, like this:

@@ -5,6 +5,7 @@ import '../core/theme/app_theme.dart';
 import '../l10n/app_localizations.dart';
 import '../models/grievance_models.dart';
 import 'animated_entrance.dart';
+import 'grievance_progress_tracker.dart';
 import 'status_badges.dart';
 
 String formatDisplayDate(String? iso) {
@@ -30,18 +31,8 @@ class GrievanceCard extends StatelessWidget {
   final bool showSubmitter;
 
   Color _accentForGrievance() {
-    if (grievance.isOverdue) return AppColors.danger;
-    switch (grievance.status.toUpperCase()) {
-      case 'RESOLVED':
-      case 'CLOSED':
-        return AppColors.success;
-      case 'IN_PROGRESS':
-        return AppColors.primary;
-      case 'IN_REVIEW':
-        return AppColors.warning;
-      default:
-        return AppColors.textMuted;
-    }
+    if (grievance.isOverdue) return AppColors.stageOverdue;
+    return GrievanceStage.fromStatus(grievance.status).dotColor;
   }
 
   @override
@@ -147,6 +138,12 @@ class GrievanceCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            GrievanceProgressTracker.compact(
+                              status: grievance.status,
+                              isOverdue: grievance.isOverdue,
+                              showLabels: false,
+                            ),
+                            const SizedBox(height: 10),
                             Row(
                               children: [
                                 const Icon(
